@@ -24,9 +24,11 @@ src/api.ts            client HTTP, jetons conservés sur l'appareil
 
 ## Lancer
 
+Depuis la racine du dépôt :
+
 ```bash
-npm install
-EXPO_PUBLIC_API_URL=http://<IP-de-votre-ordinateur>:8000 npx expo start
+./scripts/sheenu.sh setup
+./scripts/sheenu.sh url
 ```
 
-Ouvrez Expo Go sur le téléphone et scannez le QR code.
+Le script détecte l'IP LAN, écrit `mobile/.env` avec `EXPO_PUBLIC_API_URL=http://<IP-LAN>:8000`, ajoute l'origine aux CORS de l'API et lance Expo. Ouvrez Expo Go sur le téléphone (même Wi-Fi) et scannez le QR code affiché par `./scripts/sheenu.sh logs mobile`. `localhost` ne fonctionne pas depuis le téléphone.

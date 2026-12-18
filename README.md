@@ -13,33 +13,58 @@ Plateforme privée de mémoire et d'organisation des grandes familles africaines
 
 ## Démarrage local
 
-Prérequis : Python 3.12+, Node 20+, PostgreSQL 16.
+Prérequis : Docker (PostgreSQL 16), Python **3.12+** (le code utilise `datetime.UTC`), Node 20+ (22 recommandé).
 
 ```bash
-# Base de données (rôle NON superutilisateur, sinon la Row Level Security est ignorée)
-createuser lignee -P            # mot de passe : lignee
-createdb -O lignee lignee
-createdb -O lignee lignee_test
-
-# API
-cd api
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env
-alembic upgrade head
-python -m scripts.seed_demo     # famille de démonstration (demo@lignee.app / demo12345)
-uvicorn app.main:app --reload   # http://localhost:8000/docs
-pytest                           # tests
-
-# Web
-cd ../web
-npm install
-npm run dev                     # http://localhost:5173
+./scripts/sheenu.sh setup
 ```
 
-## Application Android
+Le script détecte l'IP LAN, écrit les trois fichiers `.env` (API, web, mobile), démarre PostgreSQL sur le port **5433** (5432 peut déjà être occupé), crée les bases `lignee` / `lignee_test` avec un rôle **non superutilisateur** (obligatoire pour la RLS), installe les dépendances, applique les 9 migrations, crée la famille de démonstration, puis lance les trois serveurs.
 
-L'APK se construit sur GitHub, sans compte Expo : onglet **Actions → APK Android → Run workflow** (adresse de l'API en paramètre), ou en poussant une étiquette `v*`, qui publie l'APK dans les **Releases**. Voir `.github/workflows/android-apk.yml`.
+Gestion courante :
+
+```bash
+./scripts/sheenu.sh start        # démarre API + web + mobile
+./scripts/sheenu.sh stop         # arrête API + web + mobile (PostgreSQL reste actif)
+./scripts/sheenu.sh restart      # redémarre tout
+./scripts/sheenu.sh configure    # recalcule l'IP LAN et redémarre les services concernés
+./scripts/sheenu.sh status       # ports, conteneurs et URLs
+./scripts/sheenu.sh test         # health + login en local et depuis l'IP LAN
+./scripts/sheenu.sh logs api     # logs api | web | mobile
+```
+
+Compte de démonstration : **demo@lignee.app / Njoya2026!** (529 personnes, 6 générations).
+
+Vérifications :
+
+```bash
+curl http://localhost:8000/health          # {"status":"ok",...,"rls_enforced":true}
+cd api && .venv/bin/pytest -q              # 107 tests
+cd web && npm run build                    # build de production
+cd mobile && npm run typecheck
+```
+
+Si Python 3.12 n'est pas installé : `python -m pip install --user uv && uv python install 3.12`.
+
+## Mobile sur Android
+
+`./scripts/sheenu.sh setup` (ou `configure`) écrit automatiquement `EXPO_PUBLIC_API_URL=http://<IP-LAN>:8000` dans `mobile/.env` et ajoute cette origine aux CORS de l'API. **Ne laisse pas `localhost`** : sur le téléphone, `localhost` désigne le téléphone, pas ton ordinateur. L'API est bien écoutée sur `0.0.0.0:8000`.
+
+Vérifier depuis le téléphone : `http://<IP-LAN>:8000/health` dans son navigateur doit répondre `{"status":"ok",...,"rls_enforced":true}`.
+
+```bash
+./scripts/sheenu.sh url                   # affiche l'IP et toutes les URLs à utiliser
+cd mobile && npx expo start               # QR code Expo Go (même Wi-Fi)
+cd mobile && npx expo start --android     # émulateur / appareil en USB
+```
+
+Émulateur Android : remplacer l'IP par `http://10.0.2.2:8000` dans `mobile/.env`, puis relancer Expo. Production : `https://api.votre-domaine`.
+
+L'APK de production se construit sur GitHub, sans compte Expo : onglet **Actions → APK Android → Run workflow** (adresse de l'API en paramètre), ou en poussant une étiquette `v*`, qui publie l'APK dans les **Releases**. Voir `.github/workflows/android-apk.yml`.
+
+## Déploiement sur un VPS
+
+Voir [`docs/04-deploiement.md`](docs/04-deploiement.md). Le modèle à suivre est celui de CampusOS_v2 (branche `infra/vps`) : Docker Compose, Caddy avec TLS automatique, rôle PostgreSQL dédié, `.env` non commité, sauvegardes `pg_dump`. Renseigner côté API `DATABASE_URL`, `JWT_SECRET`, `ENVIRONMENT=production`, `CORS_ORIGINS` (HTTPS uniquement), `PUBLIC_WEB_URL`, `PUBLIC_API_URL` ; côté web `VITE_API_URL` au moment du build ; côté mobile `EXPO_PUBLIC_API_URL` au moment du build APK.
 
 ## Avancement
 

@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:16-alpine
+    pull_policy: if_not_present
+    container_name: sheenu-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: postgres
+    ports:
+      - "${DB_PORT:-5433}:5432"
+    volumes:
+      - sheenu-db:/var/lib/postgresql/data
+      - ./deploy/local/db-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  sheenu-db:

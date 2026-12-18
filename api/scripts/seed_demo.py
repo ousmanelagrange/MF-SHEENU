@@ -1,7 +1,7 @@
 """Crée une famille de démonstration sur 6 générations (titres, polygamie, branches).
 
 Usage : python -m scripts.seed_demo   (depuis le dossier api, base migrée)
-Compte créé : demo@lignee.app / demo12345
+Compte créé : demo@lignee.app / Njoya2026!
 Les noms sont fictifs.
 """
 
@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 EMAIL = "demo@lignee.app"
-PASSWORD = "demo12345"
+PASSWORD = "Njoya2026!"
 
 MALE = [
     "Ibrahim",
