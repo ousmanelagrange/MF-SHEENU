@@ -36,7 +36,8 @@
         {
           "microphonePermission": "Sheenu utilise le micro pour enregistrer les récits des anciens."
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }
