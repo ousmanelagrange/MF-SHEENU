@@ -165,6 +165,65 @@ export const ROLE_LABELS: Record<string, string> = {
   admin: "Administrateur",
 };
 
+export interface UserOut {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  full_name: string;
+  locale: string;
+  is_platform_admin: boolean;
+}
+
+export interface SessionOut {
+  id: string;
+  created_at: string;
+  last_used_at: string;
+  ip: string | null;
+  user_agent: string | null;
+  current: boolean;
+}
+
+export interface AuditRow {
+  id: string;
+  user_name: string | null;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  after: Record<string, unknown> | null;
+  before: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface JoinRequest {
+  id: string;
+  first_name: string;
+  last_name: string | null;
+  sex: Sex;
+  birth_year: number | null;
+  lineage: string;
+  village: string | null;
+  country: string | null;
+  phone: string | null;
+  account_name: string;
+  status: string;
+  person: PersonSummary | null;
+  review_note: string | null;
+  created_at: string;
+}
+
+export interface DuplicatePair {
+  a: PersonSummary;
+  b: PersonSummary;
+}
+
+export interface JoinLinkOut {
+  active: boolean;
+  created_at: string | null;
+  link?: string | null;
+  share_text?: string | null;
+}
+
+
 // ---------- Cotisations ----------
 
 export type DueStatus = "paid" | "partial" | "unpaid" | "exempt";

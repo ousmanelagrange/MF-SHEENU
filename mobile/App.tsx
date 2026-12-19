@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { API_URL, session } from "./src/api";
+import { getApiUrl, loadApiUrl, session } from "./src/api";
 import { clearOutbox } from "./src/sync";
 import { Mark } from "./src/components/ui";
 import { AppNavigation } from "./src/navigation";
@@ -27,7 +27,7 @@ export default function App() {
   const [authed, setAuthed] = useState(false);
 
   useEffect(() => {
-    session.load().then((c) => {
+    void loadApiUrl().then(() => session.load()).then((c) => {
       setAuthed(!!c.access);
       setReady(true);
     });
@@ -46,7 +46,7 @@ export default function App() {
     // Fermer la session côté serveur, puis effacer jetons, cache et envois en attente du compte
     const refreshToken = await AsyncStorage.getItem("sheenu.refresh");
     if (refreshToken) {
-      await fetch(`${API_URL}/api/v1/auth/logout`, {
+      await fetch(`${getApiUrl()}/api/v1/auth/logout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh_token: refreshToken }),

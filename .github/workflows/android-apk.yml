@@ -16,8 +16,8 @@ on:
     inputs:
       api_url:
         description: "Adresse publique de l'API"
-        required: true
-        default: "https://sheenu-api.onrender.com"
+        required: false
+        default: "https://sheenu-api.campusos.cm"
   push:
     tags: ["v*"]
 
@@ -32,9 +32,12 @@ jobs:
       run:
         working-directory: mobile
     env:
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.SHEENU_API_URL || 'https://sheenu-api.onrender.com' }}
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.SHEENU_API_URL || 'https://sheenu-api.campusos.cm' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Vérifier l'adresse de l'API
+        run: echo "API=$EXPO_PUBLIC_API_URL"
 
       - uses: actions/setup-node@v4
         with:

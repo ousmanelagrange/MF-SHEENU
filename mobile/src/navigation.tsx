@@ -11,12 +11,17 @@ import { api, session } from "./api";
 import { FeedIcon, MoreIcon, PeopleIcon, TreeIcon, WalletIcon } from "./components/icons";
 import { OfflineBanner } from "./components/OfflineBanner";
 import { s } from "./components/ui";
+import { AccountScreen } from "./screens/AccountScreen";
 import { AlbumScreen } from "./screens/AlbumScreen";
+import { AuditScreen } from "./screens/AuditScreen";
 import { ContributionsScreen } from "./screens/ContributionsScreen";
+import { DataScreen } from "./screens/DataScreen";
 import { EventScreen } from "./screens/EventScreen";
 import { FamiliesScreen } from "./screens/FamiliesScreen";
 import { DiasporaScreen } from "./screens/DiasporaScreen";
 import { FeedScreen } from "./screens/FeedScreen";
+import { KinshipScreen } from "./screens/KinshipScreen";
+import { MembersScreen } from "./screens/MembersScreen";
 import { MemoryScreen } from "./screens/MemoryScreen";
 import { NarrativeScreen } from "./screens/NarrativeScreen";
 import { NotificationsScreen } from "./screens/NotificationsScreen";
@@ -27,6 +32,7 @@ import { PeopleScreen } from "./screens/PeopleScreen";
 import { PersonScreen } from "./screens/PersonScreen";
 import { PostScreen } from "./screens/PostScreen";
 import { ProposalsScreen } from "./screens/ProposalsScreen";
+import { TitlesScreen } from "./screens/TitlesScreen";
 import { TreeScreen } from "./screens/TreeScreen";
 import { colors, fonts } from "./theme";
 import { ROLE_LABELS, type MyFamily } from "./types";
@@ -44,6 +50,12 @@ type RootRoutes = {
   Notifications: undefined;
   Diaspora: undefined;
   Pending: undefined;
+  Account: undefined;
+  Kinship: undefined;
+  Titles: undefined;
+  Members: undefined;
+  Audit: undefined;
+  Data: undefined;
 };
 type Nav = NavigationProp<RootRoutes>;
 
@@ -155,6 +167,24 @@ export function AppNavigation({ onLogout }: { onLogout: () => void }) {
         <Stack.Screen name="Proposals" options={{ title: "Propositions" }}>
           {() => <ProposalsScreen />}
         </Stack.Screen>
+        <Stack.Screen name="Account" options={{ title: "Mon compte" }}>
+          {() => <AccountScreen onLogout={onLogout} />}
+        </Stack.Screen>
+        <Stack.Screen name="Kinship" options={{ title: "Lien de parenté" }}>
+          {({ navigation }) => <KinshipScreen mePersonId={family?.person_id ?? null} onOpenPerson={(id) => navigation.push("Person", { id })} />}
+        </Stack.Screen>
+        <Stack.Screen name="Titles" options={{ title: "Titres" }}>
+          {() => <TitlesScreen canManage={family?.role === "admin"} />}
+        </Stack.Screen>
+        <Stack.Screen name="Members" options={{ title: "Membres" }}>
+          {() => <MembersScreen canManage={family?.role === "admin" || family?.role === "branch_head"} isAdmin={family?.role === "admin"} />}
+        </Stack.Screen>
+        <Stack.Screen name="Audit" options={{ title: "Journal" }}>
+          {() => <AuditScreen />}
+        </Stack.Screen>
+        <Stack.Screen name="Data" options={{ title: "Données" }}>
+          {() => <DataScreen />}
+        </Stack.Screen>
         <Stack.Screen name="Person" options={{ title: "" }}>
           {({ route, navigation }) => (
             <PersonScreen id={route.params.id} meId={family?.person_id ?? null} onOpen={(id) => navigation.push("Person", { id })} />
@@ -214,29 +244,39 @@ function MainTabs({
           tabBarBadgeStyle: { backgroundColor: colors.brass },
         }}
       >
-        {() => (
-          <ScrollView style={{ backgroundColor: colors.cotton }}>
-            <Text style={[s.lead, { padding: 20 }]}>
-              {family?.name}, {ROLE_LABELS[family?.role ?? "member"]?.toLowerCase()}
-            </Text>
-            <MenuRow label="Notifications" count={unread} countLabel="nouvelle(s)" onPress={() => nav.navigate("Notifications")} />
-            {waiting > 0 && (
-              <MenuRow label="Envois en attente" count={waiting} countLabel="à envoyer" onPress={() => nav.navigate("Pending")} />
-            )}
-            {family?.person_id && <MenuRow label="Ma fiche" onPress={() => open(family.person_id!)} />}
-            <MenuRow label="Mémoire de la famille" onPress={() => nav.navigate("Memory")} />
-            <MenuRow label="La famille dans le monde" onPress={() => nav.navigate("Diaspora")} />
-            <MenuRow label="Propositions" count={toReview} onPress={() => nav.navigate("Proposals")} />
-            <MenuRow
-              label="Changer de famille"
-              onPress={async () => {
-                await session.setFamily(null);
-                nav.navigate("Families");
-              }}
-            />
-            <MenuRow label="Se déconnecter" onPress={onLogout} />
-          </ScrollView>
-        )}
+        {() => {
+          const isAdmin = family?.role === "admin";
+          const canManageMembers = isAdmin || family?.role === "branch_head";
+          return (
+            <ScrollView style={{ backgroundColor: colors.cotton }}>
+              <Text style={[s.lead, { padding: 20 }]}>
+                {family?.name}, {ROLE_LABELS[family?.role ?? "member"]?.toLowerCase()}
+              </Text>
+              <MenuRow label="Notifications" count={unread} countLabel="nouvelle(s)" onPress={() => nav.navigate("Notifications")} />
+              {waiting > 0 && (
+                <MenuRow label="Envois en attente" count={waiting} countLabel="à envoyer" onPress={() => nav.navigate("Pending")} />
+              )}
+              {family?.person_id && <MenuRow label="Ma fiche" onPress={() => open(family.person_id!)} />}
+              <MenuRow label="Mon compte" onPress={() => nav.navigate("Account")} />
+              <MenuRow label="Lien de parenté" onPress={() => nav.navigate("Kinship")} />
+              <MenuRow label="Mémoire de la famille" onPress={() => nav.navigate("Memory")} />
+              <MenuRow label="La famille dans le monde" onPress={() => nav.navigate("Diaspora")} />
+              <MenuRow label="Propositions" count={toReview} onPress={() => nav.navigate("Proposals")} />
+              <MenuRow label="Titres" onPress={() => nav.navigate("Titles")} />
+              {canManageMembers && <MenuRow label="Membres et invitations" onPress={() => nav.navigate("Members")} />}
+              {isAdmin && <MenuRow label="Données" onPress={() => nav.navigate("Data")} />}
+              {isAdmin && <MenuRow label="Journal" onPress={() => nav.navigate("Audit")} />}
+              <MenuRow
+                label="Changer de famille"
+                onPress={async () => {
+                  await session.setFamily(null);
+                  nav.navigate("Families");
+                }}
+              />
+              <MenuRow label="Se déconnecter" onPress={onLogout} />
+            </ScrollView>
+          );
+        }}
       </Tabs.Screen>
     </Tabs.Navigator>
   );

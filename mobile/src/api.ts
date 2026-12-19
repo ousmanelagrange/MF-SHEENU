@@ -5,8 +5,21 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-// En développement sur téléphone, remplacez par l'adresse IP de votre ordinateur.
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+const DEFAULT_API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+let _apiUrl = DEFAULT_API_URL;
+
+export function getApiUrl() { return _apiUrl; }
+export function getApiUrlSource() { return process.env.EXPO_PUBLIC_API_URL ? "EXPO_PUBLIC_API_URL" : _apiUrl !== DEFAULT_API_URL ? "appareil" : "defaut"; }
+export async function loadApiUrl() {
+  const saved = await AsyncStorage.getItem("sheenu.apiUrl");
+  if (saved) _apiUrl = saved.replace(/\/$/, "");
+  return _apiUrl;
+}
+export async function setApiUrl(url: string) {
+  _apiUrl = (url.trim() || DEFAULT_API_URL).replace(/\/$/, "");
+  await AsyncStorage.setItem("sheenu.apiUrl", _apiUrl);
+  return _apiUrl;
+}
 
 const K = { access: "sheenu.access", refresh: "sheenu.refresh", family: "sheenu.family" };
 let cache: { access: string | null; refresh: string | null; family: string | null } = {
@@ -64,7 +77,7 @@ let refreshing: Promise<boolean> | null = null;
 
 export function refresh(): Promise<boolean> {
   if (!cache.refresh) return Promise.resolve(false);
-  refreshing ??= fetch(`${API_URL}/api/v1/auth/refresh`, {
+  refreshing ??= fetch(`${_apiUrl}/api/v1/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refresh_token: cache.refresh }),
@@ -107,7 +120,7 @@ export const isOffline = () => offline;
 /** Le serveur répond-il ? (appelé régulièrement tant qu'on est hors connexion) */
 export async function ping(): Promise<boolean> {
   try {
-    const r = await fetchWithTimeout(`${API_URL}/health`, {}, 5_000);
+    const r = await fetchWithTimeout(`${_apiUrl}/health`, {}, 5_000);
     setOffline(!r.ok);
     return r.ok;
   } catch {
@@ -121,7 +134,7 @@ function buildUrl(path: string, query?: Record<string, string | number | undefin
     .filter(([, v]) => v !== undefined && v !== "")
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
     .join("&");
-  return `${API_URL}/api/v1${path}${qs ? `?${qs}` : ""}`;
+  return `${_apiUrl}/api/v1${path}${qs ? `?${qs}` : ""}`;
 }
 
 /** Dernière réponse gardée pour cette adresse (lecture hors connexion), ou null. */
@@ -208,7 +221,7 @@ export async function uploadImage(asset: { uri: string; mimeType?: string | null
   const headers: Record<string, string> = {};
   if (cache.access) headers.Authorization = `Bearer ${cache.access}`;
   if (cache.family) headers["X-Family-Id"] = cache.family;
-  const res = await fetch(`${API_URL}/api/v1/uploads/image`, { method: "POST", headers, body: form });
+  const res = await fetch(`${_apiUrl}/api/v1/uploads/image`, { method: "POST", headers, body: form });
   if (!res.ok) throw new ApiError(res.status, "upload_failed", "L'envoi de la photo a échoué.");
   return (await res.json()).url;
 }

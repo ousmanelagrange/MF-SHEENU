@@ -64,7 +64,9 @@ L'APK de production se construit sur GitHub, sans compte Expo : onglet **Actions
 
 ## Déploiement sur un VPS
 
-Voir [`docs/04-deploiement.md`](docs/04-deploiement.md). Le modèle à suivre est celui de CampusOS_v2 (branche `infra/vps`) : Docker Compose, Caddy avec TLS automatique, rôle PostgreSQL dédié, `.env` non commité, sauvegardes `pg_dump`. Renseigner côté API `DATABASE_URL`, `JWT_SECRET`, `ENVIRONMENT=production`, `CORS_ORIGINS` (HTTPS uniquement), `PUBLIC_WEB_URL`, `PUBLIC_API_URL` ; côté web `VITE_API_URL` au moment du build ; côté mobile `EXPO_PUBLIC_API_URL` au moment du build APK.
+Voir [`deploy/vps/README.md`](deploy/vps/README.md) pour le déploiement sur le VPS via GitHub Actions (Docker Compose, Caddy TLS, PostgreSQL avec rôle non superutilisateur, secrets non commités). Domaines retenus : `https://sheenu.campusos.cm` pour le web et `https://sheenu-api.campusos.cm` pour l'API. Le modèle historique Render/Neon/Vercel reste décrit dans [`docs/04-deploiement.md`](docs/04-deploiement.md).
+
+Renseigner côté API `DATABASE_URL`, `JWT_SECRET`, `ENVIRONMENT=production`, `CORS_ORIGINS` (HTTPS uniquement), `PUBLIC_WEB_URL`, `PUBLIC_API_URL` ; côté web `VITE_API_URL` au moment du build ; côté mobile `EXPO_PUBLIC_API_URL` au moment du build APK. L'APK permet aussi de remplacer l'adresse de l'API depuis l'écran de connexion et de la tester.
 
 ## Avancement
 

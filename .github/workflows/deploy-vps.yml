@@ -1,0 +1,151 @@
+name: Déploiement VPS Sheenu
+
+on:
+  workflow_dispatch:
+    inputs:
+      web_domain:
+        description: "Domaine HTTPS de l'application web (sans protocole)"
+        required: false
+        default: "sheenu.campusos.cm"
+      api_domain:
+        description: "Domaine HTTPS de l'API (sans protocole)"
+        required: false
+        default: "sheenu-api.campusos.cm"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sheenu-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (vars.SHEENU_DEPLOY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    env:
+      WEB_DOMAIN: ${{ inputs.web_domain || vars.SHEENU_WEB_DOMAIN || 'sheenu.campusos.cm' }}
+      API_DOMAIN: ${{ inputs.api_domain || vars.SHEENU_API_DOMAIN || 'sheenu-api.campusos.cm' }}
+      VPS_HOST: ${{ vars.VPS_HOST || '77.216.161.111' }}
+      VPS_USER: ${{ vars.VPS_USER || 'ousmane' }}
+    steps:
+      - name: Vérifier la configuration
+        run: |
+          test -n "$WEB_DOMAIN" || { echo "WEB_DOMAIN manquant" >&2; exit 1; }
+          test -n "$API_DOMAIN" || { echo "API_DOMAIN manquant" >&2; exit 1; }
+          test -n "${{ secrets.VPS_SSH_KEY }}" || { echo "Secret VPS_SSH_KEY manquant" >&2; exit 1; }
+          test -n "${{ secrets.SHEENU_POSTGRES_ADMIN_PASSWORD }}" || { echo "Secret SHEENU_POSTGRES_ADMIN_PASSWORD manquant" >&2; exit 1; }
+          test -n "${{ secrets.SHEENU_POSTGRES_APP_PASSWORD }}" || { echo "Secret SHEENU_POSTGRES_APP_PASSWORD manquant" >&2; exit 1; }
+          test -n "${{ secrets.SHEENU_JWT_SECRET }}" || { echo "Secret SHEENU_JWT_SECRET manquant" >&2; exit 1; }
+
+      - name: Préparer la clé SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Préparer les fichiers de déploiement
+        env:
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.SHEENU_POSTGRES_ADMIN_PASSWORD }}
+          POSTGRES_APP_PASSWORD: ${{ secrets.SHEENU_POSTGRES_APP_PASSWORD }}
+          JWT_SECRET: ${{ secrets.SHEENU_JWT_SECRET }}
+          VPS_SUDO_PASSWORD: ${{ secrets.VPS_SUDO_PASSWORD }}
+        run: |
+          umask 077
+          python3 - <<'PY' > /tmp/sheenu-deploy.json
+          import json
+          import os
+          from urllib.parse import quote
+
+          print(json.dumps({
+            "web_domain": os.environ["WEB_DOMAIN"],
+            "api_domain": os.environ["API_DOMAIN"],
+            "postgres_admin_password": os.environ["POSTGRES_ADMIN_PASSWORD"],
+            "postgres_app_password": os.environ["POSTGRES_APP_PASSWORD"],
+            "jwt_secret": os.environ["JWT_SECRET"],
+            "sudo_password": os.environ.get("VPS_SUDO_PASSWORD", ""),
+          }))
+          PY
+          cat > /tmp/sheenu-deploy.sh <<'REMOTE'
+          set -euo pipefail
+          CONFIG=/tmp/sheenu-deploy.json
+          APP_DIR=/opt/sheenu
+          WEB_DOMAIN=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["web_domain"])' "$CONFIG")
+          API_DOMAIN=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["api_domain"])' "$CONFIG")
+          SUDO_PASSWORD=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("sudo_password", ""))' "$CONFIG")
+          sudo_run() {
+            if [ -n "$SUDO_PASSWORD" ]; then
+              printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+            else
+              sudo -n "$@"
+            fi
+          }
+
+          if [ ! -d "$APP_DIR/.git" ]; then
+            sudo_run mkdir -p "$APP_DIR"
+            sudo_run chown -R "$(id -u):$(id -g)" "$APP_DIR"
+            git clone https://github.com/ousmanelagrange/MF-SHEENU.git "$APP_DIR"
+          fi
+          cd "$APP_DIR"
+          git fetch --all --prune
+          git checkout -B main origin/main
+          git reset --hard origin/main
+
+          umask 077
+          python3 - "$CONFIG" > deploy/vps/.env <<'PY'
+          import json
+          import sys
+
+          c = json.load(open(sys.argv[1], encoding="utf-8"))
+          values = {
+            "POSTGRES_DB": "sheenu",
+            "POSTGRES_APP_USER": "lignee",
+            "POSTGRES_ADMIN_PASSWORD": c["postgres_admin_password"],
+            "POSTGRES_APP_PASSWORD": c["postgres_app_password"],
+            "DATABASE_URL": "postgresql+psycopg://lignee:" + quote(c["postgres_app_password"], safe="") + "@db:5432/sheenu",
+            "JWT_SECRET": c["jwt_secret"],
+            "ENVIRONMENT": "production",
+            "CORS_ORIGINS": "https://" + c["web_domain"],
+            "PUBLIC_WEB_URL": "https://" + c["web_domain"],
+            "PUBLIC_API_URL": "https://" + c["api_domain"],
+            "SHEENU_WEB_PORT": "9100",
+            "SHEENU_API_PORT": "9101",
+            "STORAGE_BACKEND": "local",
+            "MESSAGING_BACKEND": "share",
+            "PAYMENT_BACKEND": "none",
+          }
+          print("\n".join(f"{k}={v}" for k, v in values.items()))
+          PY
+          chmod 600 deploy/vps/.env
+
+          docker compose --env-file deploy/vps/.env -f deploy/vps/docker-compose.yml pull db
+          docker compose --env-file deploy/vps/.env -f deploy/vps/docker-compose.yml up -d --build --remove-orphans
+          for i in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:9101/health" >/dev/null; then break; fi
+            sleep 5
+          done
+          curl -fsS "http://127.0.0.1:9101/health"
+
+          sudo_run env WEB_DOMAIN="$WEB_DOMAIN" API_DOMAIN="$API_DOMAIN" \
+            bash "$APP_DIR/deploy/vps/configure-caddy.sh"
+          curl -fsS "https://$API_DOMAIN/health"
+          curl -fsS -o /dev/null "https://$WEB_DOMAIN/"
+          rm -f "$CONFIG"
+          REMOTE
+          chmod 700 /tmp/sheenu-deploy.sh
+          scp -i ~/.ssh/id_ed25519 /tmp/sheenu-deploy.json /tmp/sheenu-deploy.sh \
+            "$VPS_USER@$VPS_HOST:/tmp/"
+
+      - name: Exécuter le déploiement
+        run: ssh -i ~/.ssh/id_ed25519 "$VPS_USER@$VPS_HOST" bash /tmp/sheenu-deploy.sh
+
+      - name: Nettoyer
+        if: always()
+        run: |
+          rm -f /tmp/sheenu-deploy.json /tmp/sheenu-deploy.sh
+          ssh -i ~/.ssh/id_ed25519 "$VPS_USER@$VPS_HOST" rm -f /tmp/sheenu-deploy.json /tmp/sheenu-deploy.sh || true

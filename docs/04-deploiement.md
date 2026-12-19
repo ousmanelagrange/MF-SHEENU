@@ -1,4 +1,12 @@
-# 04 — Déploiement (offres gratuites)
+# 04 — Déploiement
+
+> Version 1.2 — 19 décembre 2026
+
+## Déploiement actuel : VPS + GitHub Actions
+
+La cible retenue est le VPS décrit dans [`DEPLOIEMENT_VPS.md`](../DEPLOIEMENT_VPS.md), avec deux sous-domaines de `campusos.cm` : `sheenu.campusos.cm` pour le web et `sheenu-api.campusos.cm` pour l'API. La configuration complète est dans [`deploy/vps/README.md`](../deploy/vps/README.md) : secrets du dépôt, DNS A/AAAA, workflow **Déploiement VPS Sheenu**, ports locaux `9100`/`9101`, Caddy et vérification `rls_enforced`.
+
+## Historique : offres gratuites
 
 > Version 1.1 — 27 octobre 2026
 
