@@ -2,11 +2,11 @@
 // un membre suit l'état de ses propositions.
 
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from "react-native";
 import { api } from "../api";
 import { isQueued, send, tellQueued } from "../sync";
 import { Button, s, Segmented } from "../components/ui";
-import { colors, fonts } from "../theme";
+import { colors } from "../theme";
 
 type Proposal = {
   id: string;

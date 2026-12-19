@@ -11,14 +11,13 @@ import {
   HomeOutlined,
   MessageOutlined,
   SafetyOutlined,
-  MenuOutlined,
   NodeIndexOutlined,
   TeamOutlined,
   UserAddOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
 import { useGetIdentity, useLogout } from "@refinedev/core";
-import { Button, Menu, Spin } from "antd";
+import { App as AntApp, Button, Menu, Spin } from "antd";
 import { useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { NotificationsBell } from "../features/notifications/NotificationsBell";
@@ -32,6 +31,8 @@ export function AppShell() {
   const { family, loading, isAdmin, canInvite } = useFamily();
   const { data: me } = useGetIdentity<{ full_name: string }>();
   const { mutate: logout } = useLogout();
+  const { modal } = AntApp.useApp();
+  const confirmLogout = () => modal.confirm({ title: "Se déconnecter ?", content: "Votre session sera fermée sur cet appareil.", okText: "Se déconnecter", cancelText: "Annuler", okButtonProps: { danger: true }, onOk: () => logout() });
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
@@ -119,16 +120,17 @@ export function AppShell() {
           <button onClick={() => navigate("/compte")} title="Mon compte">
             {me?.full_name}
           </button>
-          <button onClick={() => logout()}>Se déconnecter</button>
+          <button className="rail__logout" onClick={confirmLogout}>Se déconnecter</button>
         </div>
       </aside>
       <div className="main">
         <OfflineBanner />
         <div className="topbar-mobile">
-          <Wordmark />
+          <button type="button" className="rail__logo" onClick={() => setOpen((v) => !v)} aria-label="Ouvrir le menu">
+            <Wordmark />
+          </button>
           <span style={{ flex: 1 }} />
           <NotificationsBell tone="light" />
-          <Button icon={<MenuOutlined />} onClick={() => setOpen(!open)} aria-label="Menu" />
         </div>
         <Outlet />
       </div>
@@ -140,14 +142,21 @@ export function PageHead({
   title,
   lead,
   actions,
+  onBack,
 }: {
   title: React.ReactNode;
   lead?: React.ReactNode;
   actions?: React.ReactNode;
+  onBack?: () => void;
 }) {
   return (
     <header className="page__head">
       <div>
+        {onBack && (
+          <Button type="link" onClick={onBack} style={{ paddingInline: 0, marginBottom: 4 }}>
+            ← Retour
+          </Button>
+        )}
         <h1 className="page__title">{title}</h1>
         {lead && <p className="page__lead">{lead}</p>}
       </div>

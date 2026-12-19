@@ -95,7 +95,7 @@ export function TimelinePage() {
                   const to = href(i);
                   return (
                     <li key={`${i.kind}-${i.ref_id}-${k}`} className={`timeline__item timeline__item--${i.kind}`}>
-                      <span className="timeline__when">{i.year}</span>
+                      <span className="timeline__when">{i.year === decade ? "" : i.year}</span>
                       <span className="timeline__kind">{KIND_LABEL[i.kind]}</span>
                       <span className="timeline__title">{to ? <Link to={to}>{i.title}</Link> : i.title}</span>
                     </li>

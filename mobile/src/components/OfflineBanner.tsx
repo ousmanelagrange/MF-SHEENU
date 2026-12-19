@@ -23,7 +23,7 @@ export function OfflineBanner() {
         position: "absolute",
         left: 12,
         right: 12,
-        bottom: insets.bottom + 72,
+        bottom: insets.bottom + 78,
         zIndex: 10,
         backgroundColor: colors.brassSoft,
         borderRadius: 8,

@@ -135,4 +135,14 @@ def timeline(ctx: Ctx, person_id: UUID | None = None) -> list[TimelineItem]:
         )
 
     items.sort(key=lambda i: (i.year, i.day.isoformat() if i.day else ""))
-    return items
+    # Certains enregistrements (annonces de vie recoupant une naissance/décès déjà datée,
+    # ou imports) peuvent produire des doublons : on n'affiche chaque fait qu'une fois.
+    seen: set[tuple] = set()
+    unique: list[TimelineItem] = []
+    for i in items:
+        key = (i.year, i.day, i.kind, i.title, i.ref_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(i)
+    return unique

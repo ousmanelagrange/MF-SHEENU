@@ -14,12 +14,18 @@ LayerName = Literal["original", "fr", "en"]
 # ---------- Récits ----------
 
 
+class MediaItem(BaseModel):
+    url: str = Field(min_length=5, max_length=500)
+    kind: Literal["audio", "video"] = "audio"
+
+
 class NarrativeIn(BaseModel):
     title: str = Field(min_length=2, max_length=200)
     language: str | None = Field(default=None, max_length=60)
     teller_id: UUID | None = None
     media_url: str | None = Field(default=None, max_length=500)
     media_kind: Literal["audio", "video"] | None = None
+    media: list[MediaItem] = []
     year: int | None = Field(default=None, ge=1000, le=2100)
     era: str | None = Field(default=None, max_length=120)
     place: str | None = Field(default=None, max_length=120)
@@ -32,6 +38,7 @@ class NarrativeUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=2, max_length=200)
     language: str | None = Field(default=None, max_length=60)
     teller_id: UUID | None = None
+    media: list[MediaItem] | None = None
     year: int | None = Field(default=None, ge=1000, le=2100)
     era: str | None = Field(default=None, max_length=120)
     place: str | None = Field(default=None, max_length=120)
@@ -80,6 +87,7 @@ class NarrativeCard(BaseModel):
 
 class NarrativeOut(NarrativeCard):
     media_url: str | None
+    media: list[MediaItem] = []
     place: str | None
     persons: list[PersonSummary]
     recorded_by: Author

@@ -1,7 +1,7 @@
 // Choix de la famille à ouvrir (un compte peut appartenir à plusieurs familles).
 
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { api, session } from "../api";
 import { s } from "../components/ui";
 import { colors, fonts } from "../theme";
@@ -42,8 +42,16 @@ export function FamiliesScreen({ onPick, onLogout }: { onPick: (f: MyFamily) => 
           Vous n'appartenez encore à aucune famille. Ouvrez le lien d'invitation reçu sur WhatsApp.
         </Text>
       )}
-      <Pressable onPress={onLogout} style={{ padding: 20 }}>
-        <Text style={{ fontFamily: fonts.uiMedium, color: colors.indigo500 }}>Se déconnecter</Text>
+      <Pressable
+        onPress={() => {
+          Alert.alert("Se déconnecter", "Voulez-vous vous déconnecter de cet appareil ?", [
+            { text: "Annuler", style: "cancel" },
+            { text: "Se déconnecter", style: "destructive", onPress: onLogout },
+          ]);
+        }}
+        style={{ margin: 20, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: "#E7CACA", backgroundColor: "#FFF8F7", alignSelf: "flex-start" }}
+      >
+        <Text style={{ fontFamily: fonts.uiSemi, color: colors.camwood }}>Se déconnecter</Text>
       </Pressable>
     </ScrollView>
   );

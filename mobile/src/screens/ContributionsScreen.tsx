@@ -1,7 +1,7 @@
 // Collectes de la famille sur mobile : avancement de chacune et ma situation.
 
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { api } from "../api";
 import { s } from "../components/ui";
 import { money } from "../money";
@@ -26,9 +26,13 @@ export function ProgressBar({ event }: { event: ContributionEvent }) {
   );
 }
 
-export function ContributionsScreen({ onOpen }: { onOpen: (id: string) => void }) {
+export function ContributionsScreen({ onOpen, canManage }: { onOpen: (id: string) => void; canManage?: boolean }) {
   const [events, setEvents] = useState<ContributionEvent[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [title, setTitle] = useState("");
+  const [kind, setKind] = useState<ContributionEvent["kind"]>("mourning");
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setEvents(await api<ContributionEvent[]>("/contributions/events"));
@@ -36,6 +40,22 @@ export function ContributionsScreen({ onOpen }: { onOpen: (id: string) => void }
   useEffect(() => {
     void load();
   }, [load]);
+
+  const create = async () => {
+    setBusy(true);
+    try {
+      const e = await api<ContributionEvent>("/contributions/events", { method: "POST", body: { title: title.trim(), kind } });
+      setTitle("");
+      setKind("mourning");
+      setShowCreate(false);
+      await load();
+      onOpen(e.id);
+    } catch (err) {
+      Alert.alert("Création impossible", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (!events) return <ActivityIndicator style={{ marginTop: 40 }} />;
   const open = events.filter((e) => e.status === "open");
@@ -56,6 +76,38 @@ export function ContributionsScreen({ onOpen }: { onOpen: (id: string) => void }
         />
       }
     >
+      {canManage && (
+        <View style={{ padding: 16, gap: 10 }}>
+          {!showCreate ? (
+            <Pressable onPress={() => setShowCreate(true)} style={{ alignSelf: "flex-start", backgroundColor: colors.indigo700, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 }}>
+              <Text style={{ fontFamily: fonts.uiSemi, color: colors.white }}>Nouvelle collecte</Text>
+            </Pressable>
+          ) : (
+            <View style={{ backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, gap: 10 }}>
+              <Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo900 }}>Nouvelle collecte</Text>
+              <TextInput value={title} onChangeText={setTitle} placeholder="Intitulé (ex. Deuil de ...)" placeholderTextColor={colors.muted} style={s.input} />
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {([
+                  ["mourning", "Deuil"],
+                  ["wedding", "Mariage"],
+                  ["birth", "Naissance"],
+                  ["project", "Projet"],
+                  ["annual", "Annuelle"],
+                  ["other", "Autre"],
+                ] as const).map(([value, label]) => (
+                  <Pressable key={value} onPress={() => setKind(value)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: kind === value ? colors.indigo700 : colors.line, backgroundColor: kind === value ? colors.indigo50 : colors.white }}>
+                    <Text style={{ fontFamily: fonts.uiMedium, color: colors.indigo900, fontSize: 13 }}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <View style={{ flex: 1 }}><Pressable onPress={create} disabled={busy || !title.trim()} style={{ backgroundColor: colors.indigo700, paddingVertical: 12, borderRadius: 8, opacity: busy || !title.trim() ? 0.5 : 1, alignItems: "center" }}><Text style={{ fontFamily: fonts.uiSemi, color: colors.white }}>{busy ? "Création…" : "Créer"}</Text></Pressable></View>
+                <View style={{ flex: 1 }}><Pressable onPress={() => setShowCreate(false)} style={{ borderWidth: 1, borderColor: colors.line, paddingVertical: 12, borderRadius: 8, alignItems: "center" }}><Text style={{ fontFamily: fonts.uiMedium, color: colors.indigo900 }}>Annuler</Text></Pressable></View>
+              </View>
+            </View>
+          )}
+        </View>
+      )}
       {events.length === 0 && <Text style={[s.lead, { padding: 20 }]}>Aucune collecte pour l'instant.</Text>}
       {[
         ["En cours", open],

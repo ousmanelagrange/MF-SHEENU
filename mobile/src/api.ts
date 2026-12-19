@@ -225,3 +225,39 @@ export async function uploadImage(asset: { uri: string; mimeType?: string | null
   if (!res.ok) throw new ApiError(res.status, "upload_failed", "L'envoi de la photo a échoué.");
   return (await res.json()).url;
 }
+
+/** Envoie la photo d'une fiche : la route dédiée enregistre aussi l'audit. */
+export async function uploadPersonPhoto(personId: string, asset: { uri: string; mimeType?: string | null; fileName?: string | null }): Promise<unknown> {
+  const form = new FormData();
+  const name = asset.fileName ?? "photo.jpg";
+  const type = asset.mimeType ?? "image/jpeg";
+  if (asset.uri.startsWith("blob:") || asset.uri.startsWith("data:")) {
+    form.append("file", await (await fetch(asset.uri)).blob(), name);
+  } else {
+    form.append("file", { uri: asset.uri, name, type } as unknown as Blob);
+  }
+  const headers: Record<string, string> = {};
+  if (cache.access) headers.Authorization = `Bearer ${cache.access}`;
+  if (cache.family) headers["X-Family-Id"] = cache.family;
+  const res = await fetch(`${_apiUrl}/api/v1/persons/${personId}/photo`, { method: "POST", headers, body: form });
+  if (!res.ok) throw new ApiError(res.status, "upload_failed", "L'envoi de la photo a échoué.");
+  return await res.json();
+}
+
+/** Envoie un enregistrement audio/vidéo et renvoie son adresse et sa nature. */
+export async function uploadMedia(asset: { uri: string; mimeType?: string | null; fileName?: string | null }): Promise<{ url: string; kind: "audio" | "video" }> {
+  const form = new FormData();
+  const name = asset.fileName ?? "recit.m4a";
+  const type = asset.mimeType ?? "audio/m4a";
+  if (asset.uri.startsWith("blob:") || asset.uri.startsWith("data:")) {
+    form.append("file", await (await fetch(asset.uri)).blob(), name);
+  } else {
+    form.append("file", { uri: asset.uri, name, type } as unknown as Blob);
+  }
+  const headers: Record<string, string> = {};
+  if (cache.access) headers.Authorization = `Bearer ${cache.access}`;
+  if (cache.family) headers["X-Family-Id"] = cache.family;
+  const res = await fetch(`${_apiUrl}/api/v1/uploads/media`, { method: "POST", headers, body: form });
+  if (!res.ok) throw new ApiError(res.status, "upload_failed", "L'envoi du fichier audio a échoué.");
+  return await res.json();
+}

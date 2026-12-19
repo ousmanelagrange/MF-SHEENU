@@ -2,13 +2,13 @@
 // défilement dans les deux sens et zoom par boutons. Toucher une personne ouvre sa fiche.
 
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
+import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { api } from "../api";
 import { lifeSpan, s } from "../components/ui";
 import { colors, fonts } from "../theme";
 import { CARD_H, CARD_W, buildIndex, buildTree, cardHeight, layout, type Mode } from "../treeLayout";
-import type { Tree } from "../types";
+import type { PersonSummary, Tree } from "../types";
 
 const PAD = 40;
 
@@ -16,24 +16,42 @@ function clip(text: string, max: number) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-export function TreeScreen({ onOpen }: { onOpen: (id: string) => void }) {
+export function TreeScreen({ onOpen, focusId: initialFocusId }: { onOpen: (id: string) => void; focusId?: string }) {
   const [data, setData] = useState<Tree | null>(null);
   const [mode, setMode] = useState<Mode>("descendants");
   const [depth, setDepth] = useState(2);
   const [zoom, setZoom] = useState(0.8);
+  const [focusId, setFocusId] = useState<string | undefined>(initialFocusId);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<PersonSummary[]>([]);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const { width: screenWidth } = useWindowDimensions();
 
   useEffect(() => {
-    void api<Tree>("/tree").then(setData);
+    if (initialFocusId) setFocusId(initialFocusId);
+  }, [initialFocusId]);
+
+  useEffect(() => {
+    void api<Tree>("/tree").then((t) => {
+      setData(t);
+      const def = t.root_person_id ?? t.me_person_id ?? t.persons[0]?.id;
+      setFocusId((prev) => prev ?? def ?? undefined);
+    });
   }, []);
 
+  useEffect(() => {
+    if (!data) return;
+    const def = mode === "descendants" ? (data.root_person_id ?? data.me_person_id ?? data.persons[0]?.id) : (data.me_person_id ?? data.persons[0]?.id);
+    setFocusId((prev) => (prev && data.persons.some((p) => p.id === prev) ? prev : def ?? undefined));
+  }, [mode, data]);
+
+  useEffect(() => {
+    if (!q.trim() || !data) { setHits([]); return; }
+    const needle = q.trim().toLowerCase();
+    setHits(data.persons.filter((p) => p.display_name.toLowerCase().includes(needle)).slice(0, 8));
+  }, [q, data]);
+
   const idx = useMemo(() => (data ? buildIndex(data) : null), [data]);
-  const focusId = data
-    ? mode === "descendants"
-      ? (data.root_person_id ?? data.me_person_id ?? data.persons[0]?.id)
-      : (data.me_person_id ?? data.persons[0]?.id)
-    : undefined;
   const laid = useMemo(() => {
     if (!idx || !focusId) return null;
     const root = buildTree(idx, focusId, mode, depth, new Set());
@@ -59,8 +77,31 @@ export function TreeScreen({ onOpen }: { onOpen: (id: string) => void }) {
     return `M${sx},${sy}V${my}H${tx}V${ty}`;
   };
 
+  const focus = data.persons.find((p) => p.id === focusId);
   return (
     <View style={{ flex: 1, backgroundColor: "#F6F7FA" }}>
+      <View style={{ paddingHorizontal: 12, paddingTop: 12, gap: 8 }}>
+        <Text style={s.label}>Centrer sur</Text>
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder={focus?.display_name ?? "Rechercher une personne"}
+          placeholderTextColor={colors.muted}
+          style={s.input}
+        />
+        {q.trim().length > 0 && hits.length > 0 && (
+          <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.white, overflow: "hidden" }}>
+            {hits.map((p) => (
+              <Pressable key={p.id} onPress={() => { setFocusId(p.id); setQ(""); setHits([]); }} style={{ paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+                <Text style={{ fontFamily: fonts.ui, color: colors.indigo900 }}>{p.display_name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {focus && !q.trim() && (
+          <Text style={[s.sub, { marginTop: -2 }]}>Actuel : {focus.display_name}</Text>
+        )}
+      </View>
       <View style={{ flexDirection: "row", gap: 8, padding: 12, alignItems: "center", flexWrap: "wrap" }}>
         <Toggle
           value={mode}
@@ -101,6 +142,8 @@ export function TreeScreen({ onOpen }: { onOpen: (id: string) => void }) {
                 const h = cardHeight(n.data, mode);
                 const title = p.titles.find((t) => t.active);
                 const female = p.sex === "F";
+                const clipId = `photo-${p.id}`;
+                const initials = `${p.first_name?.[0] ?? ""}${p.last_name?.[0] ?? ""}`.toUpperCase();
                 return (
                   <G key={p.id} onPress={() => onOpen(p.id)}>
                     <Rect
@@ -114,17 +157,31 @@ export function TreeScreen({ onOpen }: { onOpen: (id: string) => void }) {
                       strokeWidth={p.id === focusId ? 2 : 1}
                     />
                     {title && <Rect x={x} y={y + 10} width={3} height={CARD_H - 20} rx={1.5} fill={title.badge_color} />}
-                    <Circle cx={x + 32} cy={y + CARD_H / 2} r={19} fill={female ? "#EFE7EE" : colors.indigo100} />
-                    <SvgText
-                      x={x + 32}
-                      y={y + CARD_H / 2 + 4.5}
-                      fontSize={13}
-                      textAnchor="middle"
-                      fill={female ? "#6A3B5E" : colors.indigo700}
-                      fontFamily={fonts.name}
-                    >
-                      {`${p.first_name?.[0] ?? ""}${p.last_name?.[0] ?? ""}`.toUpperCase()}
-                    </SvgText>
+                    {p.photo_url ? (
+                      <>
+                        <Defs>
+                          <ClipPath id={clipId}>
+                            <Circle cx={x + 32} cy={y + CARD_H / 2} r={19} />
+                          </ClipPath>
+                        </Defs>
+                        <Circle cx={x + 32} cy={y + CARD_H / 2} r={19} fill={female ? "#EFE7EE" : colors.indigo100} />
+                        <SvgImage href={{ uri: p.photo_url }} x={x + 13} y={y + CARD_H / 2 - 19} width={38} height={38} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clipId})`} opacity={p.is_living ? 1 : 0.85} />
+                      </>
+                    ) : (
+                      <>
+                        <Circle cx={x + 32} cy={y + CARD_H / 2} r={19} fill={female ? "#EFE7EE" : colors.indigo100} />
+                        <SvgText
+                          x={x + 32}
+                          y={y + CARD_H / 2 + 4.5}
+                          fontSize={13}
+                          textAnchor="middle"
+                          fill={female ? "#6A3B5E" : colors.indigo700}
+                          fontFamily={fonts.name}
+                        >
+                          {initials}
+                        </SvgText>
+                      </>
+                    )}
                     <SvgText x={x + 60} y={y + 27} fontSize={13.5} fill={colors.indigo900} fontFamily={fonts.name}>
                       {clip(p.display_name, 19)}
                     </SvgText>

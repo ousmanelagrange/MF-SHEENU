@@ -5,6 +5,11 @@ import type { PersonSummary } from "./types";
 
 export type LayerName = "original" | "fr" | "en";
 
+export interface MediaItem {
+  url: string;
+  kind: "audio" | "video";
+}
+
 export interface NarrativeCard {
   id: string;
   title: string;
@@ -25,9 +30,11 @@ export interface TextVersion {
 
 export interface Narrative extends NarrativeCard {
   media_url: string | null;
+  media: MediaItem[];
   place: string | null;
   persons: PersonSummary[];
   texts: Record<LayerName, { validated: TextVersion | null; pending: number }>;
+  can_edit: boolean;
   can_review: boolean;
 }
 
@@ -50,11 +57,13 @@ export interface AlbumPhoto {
 
 export interface Album extends AlbumCard {
   description: string | null;
+  can_edit: boolean;
   photos: AlbumPhoto[];
 }
 
 export interface TimelineItem {
   year: number;
+  day: string | null;
   kind: "birth" | "death" | "union" | "narrative" | "album" | "photo" | "life_event";
   title: string;
   ref_id: string | null;

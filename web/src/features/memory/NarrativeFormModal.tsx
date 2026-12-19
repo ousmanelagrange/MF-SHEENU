@@ -25,13 +25,14 @@ export function NarrativeFormModal({ open, onClose }: { open: boolean; onClose: 
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [form] = Form.useForm<Values>();
-  const [media, setMedia] = useState<PickedMedia | null>(null);
+  const [media, setMedia] = useState<PickedMedia[]>([]);
   const [saving, setSaving] = useState(false);
 
   const save = async (v: Values) => {
     setSaving(true);
     try {
-      const uploaded = media ? await uploadMedia(media.blob, media.name) : null;
+      const uploaded = [];
+      for (const m of media) uploaded.push(await uploadMedia(m.blob, m.name));
       const n = await api<Narrative>("/narratives", {
         method: "POST",
         body: {
@@ -42,8 +43,9 @@ export function NarrativeFormModal({ open, onClose }: { open: boolean; onClose: 
           era: v.era || null,
           place: v.place || null,
           person_ids: (v.persons ?? []).map((p) => p.id),
-          media_url: uploaded?.url ?? null,
-          media_kind: uploaded?.kind ?? null,
+          media: uploaded,
+          media_url: uploaded[0]?.url ?? null,
+          media_kind: uploaded[0]?.kind ?? null,
           transcript: v.transcript || null,
         },
       });
@@ -73,8 +75,8 @@ export function NarrativeFormModal({ open, onClose }: { open: boolean; onClose: 
         <Form.Item name="title" label="Titre" rules={[{ required: true, min: 2, message: "Donnez un titre au récit." }]}>
           <Input placeholder="L'arrivée de la reine à Foumban" />
         </Form.Item>
-        <Form.Item label="Enregistrement">
-          <Recorder value={media} onChange={setMedia} />
+        <Form.Item label="Enregistrements" extra="Vous pouvez joindre plusieurs voix ou fichiers audio/vidéo, sans remplacer les précédents.">
+          <Recorder value={media} onChange={setMedia} multiple />
         </Form.Item>
         <div className="form-row">
           <Form.Item name="teller_id" label="Qui raconte" style={{ flex: 1 }}>

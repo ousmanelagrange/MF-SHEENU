@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Image, Pressable, Text, View } from "react-native";
 import { api } from "../api";
-import { Avatar, s, Segmented } from "../components/ui";
+import { Avatar, Button, s, Segmented } from "../components/ui";
 import { KIND_LABEL, when, type AlbumCard, type NarrativeCard, type TimelineItem } from "../memory";
 import { colors, fonts } from "../theme";
 
@@ -12,13 +12,21 @@ type View3 = "narratives" | "albums" | "timeline";
 export function MemoryScreen({
   onOpenNarrative,
   onOpenAlbum,
+  onNewNarrative,
+  onNewAlbum,
 }: {
   onOpenNarrative: (id: string) => void;
   onOpenAlbum: (id: string) => void;
+  onNewNarrative: () => void;
+  onNewAlbum: () => void;
 }) {
   const [view, setView] = useState<View3>("narratives");
   return (
     <View style={{ flex: 1, backgroundColor: colors.cotton }}>
+      <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingTop: 12 }}>
+        <View style={{ flex: 1 }}><Button title="Nouveau récit" onPress={onNewNarrative} /></View>
+        <View style={{ flex: 1 }}><Button title="Nouvel album" kind="ghost" onPress={onNewAlbum} /></View>
+      </View>
       <Segmented
         value={view}
         onChange={setView}
@@ -58,7 +66,11 @@ function Narratives({ onOpen }: { onOpen: (id: string) => void }) {
               </View>
             )}
             <Text style={s.sub}>
-              {[when(n), n.language, n.media_kind === "audio" ? "audio" : n.media_kind === "video" ? "vidéo" : null]
+              {[
+                when(n),
+                n.language,
+                n.media_kind === "audio" ? "audio" : n.media_kind === "video" ? "vidéo" : null,
+              ]
                 .filter(Boolean)
                 .join(", ")}
             </Text>
@@ -135,7 +147,7 @@ function Timeline({ onOpenNarrative, onOpenAlbum }: { onOpenNarrative: (id: stri
               </Text>
             )}
             <Pressable onPress={() => open(i)} style={{ flexDirection: "row", gap: 12, paddingHorizontal: 20, paddingVertical: 6 }}>
-              <Text style={{ fontFamily: fonts.ui, color: colors.muted, width: 40 }}>{i.year}</Text>
+              <Text style={{ fontFamily: fonts.ui, color: colors.muted, width: 40 }}>{i.year === decade ? "" : i.year}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: memory ? fonts.name : fonts.ui, fontSize: 15, color: colors.indigo900 }}>{i.title}</Text>
                 {/* « Naissance de… » se suffit ; on n'étiquette que les récits, albums et annonces */}

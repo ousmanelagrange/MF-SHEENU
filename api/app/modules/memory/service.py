@@ -179,9 +179,13 @@ def narrative_out(ctx: FamilyContext, graph: FamilyGraph, n: Narrative) -> Narra
     shown = texts_out(ctx, graph, list(validated.values()))
     by_layer = {t.layer: t for t in shown}
     card = cards(ctx, graph, [n])[0]
+    media = list(n.media or [])
+    if not media and n.media_url:
+        media = [{"url": n.media_url, "kind": n.media_kind or "audio"}]
     return NarrativeOut(
         **card.model_dump(),
-        media_url=n.media_url,
+        media_url=media[0]["url"] if media else n.media_url,
+        media=media,
         place=n.place,
         persons=summaries(graph, n.person_ids),
         recorded_by=authors(ctx, graph, {n.recorded_by})[n.recorded_by],

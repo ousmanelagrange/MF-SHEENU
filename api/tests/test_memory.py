@@ -124,3 +124,24 @@ def test_media_upload(client, api):
     )
     bad = {"file": ("x.exe", b"MZ", "application/octet-stream")}
     assert client.post("/api/v1/uploads/media", files=bad, headers=api.h).status_code == 400
+
+
+def test_narrative_multiple_recordings(client, api):
+    build_family(api)
+    uploads = []
+    for name in ("voix-a.webm", "voix-b.webm"):
+        files = {"file": (name, b"\x1aE\xdf\xa3" + b"0" * 100, "audio/webm")}
+        url = client.post("/api/v1/uploads/media", files=files, headers=api.h).json()["url"]
+        uploads.append({"url": url, "kind": "audio"})
+    n = api.post("/narratives", {"title": "Deux voix", "media": uploads}).json()
+    assert len(n["media"]) == 2
+    assert [m["url"] for m in n["media"]] == [m["url"] for m in uploads]
+    assert n["media_url"] == uploads[0]["url"]
+    patch = api.patch(f"/narratives/{n['id']}", {"media": list(reversed(uploads))}).json()
+    assert [m["url"] for m in patch["media"]] == [m["url"] for m in reversed(uploads)]
+    assert patch["media_url"] == uploads[1]["url"]
+    external = api.post(
+        "/narratives",
+        {"title": "Lien externe", "media": [{"url": "https://exemple.com/a.mp3", "kind": "audio"}]},
+    )
+    assert external.json()["detail"]["code"] == "invalid_media"

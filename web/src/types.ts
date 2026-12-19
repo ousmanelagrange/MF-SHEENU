@@ -324,8 +324,14 @@ export interface NarrativeCard {
   created_at: string;
 }
 
+export interface MediaItem {
+  url: string;
+  kind: "audio" | "video";
+}
+
 export interface Narrative extends NarrativeCard {
   media_url: string | null;
+  media: MediaItem[];
   place: string | null;
   persons: PersonSummary[];
   recorded_by: Author;

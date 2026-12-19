@@ -49,12 +49,23 @@ export function NarrativePage() {
         )}
       </header>
 
-      {n.media_url &&
-        (n.media_kind === "video" ? (
+      {n.media?.length ? (
+        <div className="narrative__medias">
+          {n.media.map((m, i) =>
+            m.kind === "video" ? (
+              <video key={`${m.url}-${i}`} className="narrative__media" src={m.url} controls preload="metadata" />
+            ) : (
+              <audio key={`${m.url}-${i}`} className="narrative__media" src={m.url} controls preload="metadata" />
+            ),
+          )}
+        </div>
+      ) : n.media_url ? (
+        n.media_kind === "video" ? (
           <video className="narrative__media" src={n.media_url} controls preload="metadata" />
         ) : (
           <audio className="narrative__media" src={n.media_url} controls preload="metadata" />
-        ))}
+        )
+      ) : null}
 
       <div className="edition">
         {shown.map((layer, i) => {
@@ -130,7 +141,7 @@ export function NarrativePage() {
         )}
       </footer>
 
-      {!n.media_url && Object.values(n.texts).every((t) => !t.validated && !t.pending) && (
+      {!n.media?.length && !n.media_url && Object.values(n.texts).every((t) => !t.validated && !t.pending) && (
         <Empty description="Ce récit n'a encore ni enregistrement ni texte." />
       )}
 

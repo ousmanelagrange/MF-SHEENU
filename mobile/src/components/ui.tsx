@@ -1,5 +1,6 @@
 // Briques d'interface mobiles : marque ntienya, portrait, badge de titre, ligne de personne, champ, bouton.
 
+import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 import { colors, fonts } from "../theme";
@@ -92,10 +93,29 @@ export function PersonRow({
 }
 
 export function Field(props: TextInputProps & { label: string }) {
+  const [visible, setVisible] = useState(false);
+  const secure = !!props.secureTextEntry;
   return (
     <View style={{ marginBottom: 16 }}>
       <Text style={s.label}>{props.label}</Text>
-      <TextInput placeholderTextColor={colors.muted} {...props} style={[s.input, props.style]} />
+      <View>
+        <TextInput
+          placeholderTextColor={colors.muted}
+          {...props}
+          secureTextEntry={secure && !visible}
+          style={[s.input, secure && { paddingRight: 74 }, props.style]}
+        />
+        {secure && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+            onPress={() => setVisible((v) => !v)}
+            style={{ position: "absolute", right: 10, top: 10, padding: 6 }}
+          >
+            <Text style={{ fontFamily: fonts.uiMedium, fontSize: 13, color: colors.indigo700 }}>{visible ? "Masquer" : "Voir"}</Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }

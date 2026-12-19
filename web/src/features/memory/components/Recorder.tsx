@@ -1,7 +1,7 @@
 // Enregistrer la voix d'un ancien directement depuis le navigateur (ordinateur ou téléphone),
-// ou choisir un fichier audio ou vidéo déjà enregistré (WhatsApp, dictaphone…).
+// ou choisir un ou plusieurs fichiers audio/vidéo déjà enregistrés (WhatsApp, dictaphone…).
 
-import { AudioOutlined, PaperClipOutlined } from "@ant-design/icons";
+import { AudioOutlined, DeleteOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { Button, Upload } from "antd";
 import { useEffect, useRef, useState } from "react";
 
@@ -9,13 +9,20 @@ export type PickedMedia = { blob: Blob; name: string; preview: string; video: bo
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export function Recorder({ value, onChange }: { value: PickedMedia | null; onChange: (m: PickedMedia | null) => void }) {
+export function Recorder({
+  value,
+  onChange,
+  multiple = false,
+}: {
+  value: PickedMedia[];
+  onChange: (m: PickedMedia[]) => void;
+  multiple?: boolean;
+}) {
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
 
-  // Arrête le micro si l'on quitte l'écran pendant l'enregistrement
   useEffect(() => () => recorder.current?.stream.getTracks().forEach((t) => t.stop()), []);
   useEffect(() => {
     if (!recording) return;
@@ -34,7 +41,8 @@ export function Recorder({ value, onChange }: { value: PickedMedia | null; onCha
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
         const ext = blob.type.includes("mp4") ? "m4a" : "webm";
-        onChange({ blob, name: `recit.${ext}`, preview: URL.createObjectURL(blob), video: false });
+        const picked = { blob, name: `recit.${ext}`, preview: URL.createObjectURL(blob), video: false };
+        onChange(multiple ? [...value, picked] : [picked]);
       };
       rec.start();
       recorder.current = rec;
@@ -50,19 +58,29 @@ export function Recorder({ value, onChange }: { value: PickedMedia | null; onCha
     setRecording(false);
   };
 
-  if (value) {
-    return (
-      <div className="recorder recorder--done">
-        {value.video ? <video src={value.preview} controls /> : <audio src={value.preview} controls />}
-        <Button type="link" onClick={() => onChange(null)}>
-          Remplacer
-        </Button>
-      </div>
-    );
-  }
+  const add = (file: File) => {
+    const picked = { blob: file, name: file.name, preview: URL.createObjectURL(file), video: file.type.startsWith("video/") };
+    onChange(multiple ? [...value, picked] : [picked]);
+  };
 
   return (
     <div className="recorder">
+      {value.length > 0 && (
+        <div className="recorder__files">
+          {value.map((m, i) => (
+            <div className="recorder recorder--done" key={`${m.name}-${i}`}>
+              {m.video ? <video src={m.preview} controls /> : <audio src={m.preview} controls />}
+              <Button
+                type="link"
+                icon={<DeleteOutlined />}
+                onClick={() => onChange(value.filter((_, k) => k !== i))}
+              >
+                Retirer
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
       {recording ? (
         <>
           <span className="recorder__live" aria-live="polite">
@@ -73,18 +91,19 @@ export function Recorder({ value, onChange }: { value: PickedMedia | null; onCha
       ) : (
         <>
           <Button icon={<AudioOutlined />} onClick={start}>
-            Enregistrer
+            {value.length && multiple ? "Ajouter un enregistrement" : "Enregistrer"}
           </Button>
           <Upload
             accept="audio/*,video/*"
+            multiple={multiple}
             showUploadList={false}
             beforeUpload={(file) => {
-              onChange({ blob: file, name: file.name, preview: URL.createObjectURL(file), video: file.type.startsWith("video/") });
+              add(file as File);
               return false;
             }}
           >
             <Button type="text" icon={<PaperClipOutlined />}>
-              Choisir un fichier
+              {value.length && multiple ? "Ajouter un fichier" : "Choisir un fichier"}
             </Button>
           </Upload>
         </>

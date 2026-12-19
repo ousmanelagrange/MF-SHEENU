@@ -44,6 +44,9 @@ class Narrative(Base):
     recorded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"))
     media_url: Mapped[str | None] = mapped_column(String(500))
     media_kind: Mapped[str | None] = mapped_column(String(10))  # audio | video
+    media: Mapped[list] = mapped_column(
+        JSONB, default=list
+    )  # [{url, kind}] : plusieurs enregistrements
     # Époque racontée : une année pour la frise, un libellé libre (« avant l'arrivée des Allemands »)
     year: Mapped[int | None] = mapped_column(Integer)
     era: Mapped[str | None] = mapped_column(String(120))

@@ -134,9 +134,16 @@ body {
 .rail__foot button:hover {
   color: #fff;
 }
+.rail__logout {
+  color: #f2c7c2 !important;
+}
+.rail__logout:hover {
+  color: #ffd8d3 !important;
+}
 
 .main {
   min-width: 0;
+  overflow-x: hidden;
 }
 
 .page {
@@ -816,13 +823,19 @@ body {
 
 .feed-layout {
   display: grid;
-  grid-template-columns: minmax(0, 640px) 300px;
+  grid-template-columns: minmax(0, 640px) minmax(0, 300px);
   gap: 48px;
   max-width: 1040px;
 }
+.feed-main { min-width: 0; }
 .feed-side {
   padding-top: 92px;
+  min-width: 0;
 }
+.composer,.composer__bar,.post-card,.post-card__body,.post-card__meta,.post-card__actions,.notif,.notif__item{min-width:0;max-width:100%;}
+.post-card__body,.post-card__text,.notif__title,.notif__body,.comment__body,.years,.pname{overflow-wrap:anywhere;word-break:break-word;}
+.post-card__body img,.composer__media img,.story-view img,.photo-grid__item img{max-width:100%;height:auto;}
+.composer__bar{flex-wrap:wrap;}
 .composer {
   background: #fff;
   border: 1px solid var(--line);
@@ -1243,6 +1256,11 @@ body {
 }
 .recorder--done {
   border-style: solid;
+}
+.recorder__files {
+  width: 100%;
+  display: grid;
+  gap: 10px;
 }
 .recorder audio,
 .recorder video {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, readCache } from "../api";
 import { AuthorAvatar, PostCard } from "../components/PostCard";
 import { s } from "../components/ui";
@@ -10,6 +11,7 @@ import { isQueued, send } from "../sync";
 import { colors, fonts } from "../theme";
 
 export function PostScreen({ id }: { id: string }) {
+  const insets = useSafeAreaInsets();
   const [post, setPost] = useState<Post | null>(null);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [text, setText] = useState("");
@@ -43,8 +45,8 @@ export function PostScreen({ id }: { id: string }) {
 
   if (!post) return <ActivityIndicator style={{ marginTop: 40 }} />;
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.cotton }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.cotton }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 16 }}>
         <PostCard post={post} onChange={setPost} />
         <Text style={s.section}>{comments.length ? "Commentaires" : "Aucun commentaire pour l'instant"}</Text>
         {comments.map((c) => (
@@ -63,19 +65,19 @@ export function PostScreen({ id }: { id: string }) {
         ))}
       </ScrollView>
       <View
-        style={{ flexDirection: "row", gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.white }}
+        style={{ flexDirection: "row", gap: 8, alignItems: "center", paddingHorizontal: 12, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16) + 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.white }}
       >
         <TextInput
           value={text}
           onChangeText={setText}
           placeholder="Votre commentaire"
           placeholderTextColor={colors.muted}
-          style={[s.input, { flex: 1, paddingVertical: 9 }]}
+          style={[s.input, { flex: 1, paddingVertical: 10, marginBottom: 0 }]}
         />
         <Pressable
           onPress={publish}
           disabled={!text.trim()}
-          style={{ justifyContent: "center", paddingHorizontal: 8, opacity: text.trim() ? 1 : 0.4 }}
+          style={{ justifyContent: "center", paddingHorizontal: 10, paddingVertical: 10, opacity: text.trim() ? 1 : 0.4 }}
         >
           <Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo700 }}>Envoyer</Text>
         </Pressable>

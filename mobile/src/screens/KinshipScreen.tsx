@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 
 import { api } from "../api";
 import { Avatar, PersonRow, s } from "../components/ui";
 import { colors, fonts } from "../theme";
-import type { Kinship, MyFamily, PersonSummary } from "../types";
+import type { Kinship, PersonSummary } from "../types";
 
 export function KinshipScreen({
   mePersonId,

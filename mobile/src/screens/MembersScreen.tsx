@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, ScrollView, Share, Text, TextInput, View } from "react-native";
+import { Alert, ScrollView, Share, Text, View } from "react-native";
 import { api } from "../api";
 import { Button, Field, PersonRow, s } from "../components/ui";
 import { colors, fonts } from "../theme";

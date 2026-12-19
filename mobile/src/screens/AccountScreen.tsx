@@ -75,7 +75,7 @@ export function AccountScreen({ onLogout }: { onLogout: () => void }) {
   };
 
   const logoutAll = async () => {
-    Alert.alert("Fermer toutes les sessions", "Déconnecter tous vos appareils ?", [
+    Alert.alert("Fermer toutes les sessions", "Déconnecter tous vos appareils, y compris celui-ci ?", [
       { text: "Annuler", style: "cancel" },
       {
         text: "Tout fermer",
@@ -137,7 +137,16 @@ export function AccountScreen({ onLogout }: { onLogout: () => void }) {
       ))}
       <View style={{ marginTop: 8, gap: 10 }}>
         <Button title="Fermer toutes les sessions" kind="ghost" onPress={logoutAll} />
-        <Button title="Se déconnecter" kind="ghost" onPress={onLogout} />
+        <Button
+          title="Se déconnecter"
+          kind="ghost"
+          onPress={() => {
+            Alert.alert("Se déconnecter", "Voulez-vous vous déconnecter de cet appareil ?", [
+              { text: "Annuler", style: "cancel" },
+              { text: "Se déconnecter", style: "destructive", onPress: onLogout },
+            ]);
+          }}
+        />
       </View>
     </ScrollView>
   );

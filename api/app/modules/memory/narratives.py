@@ -56,14 +56,20 @@ def create_narrative(body: NarrativeIn, ctx: Ctx) -> NarrativeOut:
     graph = load_graph(ctx)
     if body.teller_id and body.teller_id not in graph.persons:
         raise not_found("Conteur")
+    media = [{"url": own_media(ctx.family.id, m.url), "kind": m.kind} for m in body.media]
+    if not media and body.media_url:
+        media = [
+            {"url": own_media(ctx.family.id, body.media_url), "kind": body.media_kind or "audio"}
+        ]
     n = Narrative(
         family_id=ctx.family.id,
         title=body.title.strip(),
         language=body.language,
         teller_id=body.teller_id,
         recorded_by=ctx.user.id,
-        media_url=own_media(ctx.family.id, body.media_url) if body.media_url else None,
-        media_kind=body.media_kind if body.media_url else None,
+        media_url=media[0]["url"] if media else None,
+        media_kind=media[0]["kind"] if media else None,
+        media=media,
         year=body.year,
         era=body.era,
         place=body.place,
@@ -94,6 +100,17 @@ def update_narrative(narrative_id: UUID, body: NarrativeUpdate, ctx: Ctx) -> Nar
         raise not_found("Conteur")
     if "person_ids" in data:
         data["person_ids"] = service.check_persons(graph, data["person_ids"] or [])
+    if "media" in data:
+        media = [
+            {
+                "url": own_media(ctx.family.id, m["url"] if isinstance(m, dict) else m.url),
+                "kind": m["kind"] if isinstance(m, dict) else m.kind,
+            }
+            for m in (data["media"] or [])
+        ]
+        data["media"] = media
+        data["media_url"] = media[0]["url"] if media else None
+        data["media_kind"] = media[0]["kind"] if media else None
     for key, value in data.items():
         setattr(n, key, value)
     ctx.db.commit()
