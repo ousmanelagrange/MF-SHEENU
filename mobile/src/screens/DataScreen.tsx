@@ -64,7 +64,7 @@ export function DataScreen() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ padding: 20, paddingBottom: 140 }}>
       <Text style={s.h1}>Données</Text>
       <Text style={[s.lead, { marginTop: 6, marginBottom: 16 }]}>
         Export GEDCOM et doublons à vérifier. L'import GEDCOM reste disponible sur le web.

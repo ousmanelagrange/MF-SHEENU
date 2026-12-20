@@ -59,7 +59,7 @@ export function ProposalsScreen() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 140 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Segmented
         value={view}
         onChange={setView}

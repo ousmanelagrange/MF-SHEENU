@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, ScrollView, Share, Text, View } from "react-native";
+import { Alert, Share, Text, View } from "react-native";
 import { api } from "../api";
-import { Button, Field, PersonRow, s } from "../components/ui";
+import { Button, Field, FormScreen, PersonRow, s } from "../components/ui";
 import { colors, fonts } from "../theme";
 import type { Invitation, JoinLinkOut, Member, PersonSummary } from "../types";
 import { ROLE_LABELS } from "../types";
@@ -107,7 +107,7 @@ export function MembersScreen({ canManage, isAdmin }: { canManage: boolean; isAd
   const pending = invites.filter((i) => !i.used_at && new Date(i.expires_at) > new Date());
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+    <FormScreen>
       <Text style={s.h1}>Membres</Text>
       <Text style={[s.lead, { marginTop: 6, marginBottom: 16 }]}>
         Comptes inscrits, invitations personnelles et lien de rattachement.
@@ -198,6 +198,6 @@ export function MembersScreen({ canManage, isAdmin }: { canManage: boolean; isAd
           )}
         </>
       )}
-    </ScrollView>
+    </FormScreen>
   );
 }

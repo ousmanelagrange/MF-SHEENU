@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 import { api } from "../api";
-import { Button, Field, s } from "../components/ui";
+import { Button, Field, FormScreen, s } from "../components/ui";
 import { colors, fonts } from "../theme";
 import type { Title } from "../types";
 
@@ -60,7 +60,7 @@ export function TitlesScreen({ canManage }: { canManage: boolean }) {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+    <FormScreen>
       <Text style={s.h1}>Titres</Text>
       <Text style={[s.lead, { marginTop: 6, marginBottom: 16 }]}>
         Les titres de la famille. Le rang fixe l'ordre de préséance : plus il est petit, plus le titre est élevé.
@@ -106,6 +106,6 @@ export function TitlesScreen({ canManage }: { canManage: boolean }) {
         ))}
         {items.length === 0 && <Text style={s.lead}>Aucun titre pour l'instant.</Text>}
       </View>
-    </ScrollView>
+    </FormScreen>
   );
 }

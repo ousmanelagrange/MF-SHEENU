@@ -137,7 +137,7 @@ export function PersonScreen({
       .join(", ");
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 48 }}>
+    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 140 }}>
       <View style={{ alignItems: "center", padding: 24, backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line, gap: 8 }}>
         <Pressable onPress={canWrite ? changePhoto : undefined} accessibilityRole={canWrite ? "button" : undefined} accessibilityLabel="Changer la photo">
           <Avatar person={p} size={104} />

@@ -14,9 +14,13 @@ export interface Post {
   life_event: "birth" | "wedding" | "death" | "success" | "other" | null;
   text: string;
   media: string[];
+  persons: PersonSummary[];
   author: Author;
+  on_behalf_of: PersonSummary | null;
   pinned: boolean;
+  hidden: boolean;
   created_at: string;
+  edited_at: string | null;
   reactions: Record<string, number>;
   my_reaction: string | null;
   comments_count: number;

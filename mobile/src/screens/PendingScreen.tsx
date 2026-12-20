@@ -15,6 +15,7 @@ export function PendingScreen() {
 
   return (
     <FlatList
+      contentContainerStyle={{ paddingBottom: 140 }}
       style={{ backgroundColor: colors.cotton }}
       data={items}
       keyExtractor={(i) => i.id}

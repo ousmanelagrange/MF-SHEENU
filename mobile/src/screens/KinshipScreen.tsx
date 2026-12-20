@@ -78,7 +78,7 @@ export function KinshipScreen({
   const toName = result?.path?.[result.path.length - 1]?.first_name ?? toPerson?.first_name ?? "la seconde personne";
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 140 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <View style={{ padding: 20, gap: 10 }}>
         <Text style={s.h1}>Lien de parenté</Text>
         <Text style={s.lead}>Choisissez deux personnes : Sheenu trouve l'ancêtre commun et nomme le lien.</Text>

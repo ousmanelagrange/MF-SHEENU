@@ -66,6 +66,28 @@ class ContributionEvent(Base):
     target_amount: Mapped[int | None] = mapped_column(Integer)
     # Personne concernée (le défunt, les mariés…), facultative
     concerned_person_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # Bénéficiaire de la collecte (transfert)
+    beneficiary_person_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # Montant fixe par membre (caisse / cotisation régulière)
+    amount_per_person: Mapped[int | None] = mapped_column(Integer)
+    # Minimum suggéré (collecte ad hoc) ; les dépassements restent acceptés
+    min_amount: Mapped[int | None] = mapped_column(Integer)
+    # Périodicité pour les cotisations régulières
+    period_kind: Mapped[str | None] = mapped_column(String(12))  # monthly/weekly/quarterly/yearly
+    period_start: Mapped[date | None] = mapped_column(Date)
+    period_end: Mapped[date | None] = mapped_column(Date)
+    # Tableau d'honneur configurable
+    honor_title: Mapped[str | None] = mapped_column(String(80))
+    honor_icon: Mapped[str | None] = mapped_column(String(16))
+    honor_count: Mapped[int] = mapped_column(Integer, default=3)
+    # Transfert au bénéficiaire
+    transfer_status: Mapped[str] = mapped_column(
+        String(16), default="none"
+    )  # none/pending/transferred
+    transfer_amount: Mapped[int | None] = mapped_column(Integer)
+    transfer_note: Mapped[str | None] = mapped_column(Text)
+    transfer_proof_url: Mapped[str | None] = mapped_column(String(500))
+    transferred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Copie du barème au moment de la création (RG-24 : règles en vigueur à cette date)
     scale_snapshot: Mapped[dict | None] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(10), default=EventStatus.OPEN)
@@ -124,3 +146,21 @@ class ContributionPayment(Base):
     review_note: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class FundExpense(Base):
+    """Sortie d'argent du fonds/caisse (usage), qui déclenche un recalcul des dus."""
+
+    __tablename__ = "fund_expense"
+    __table_args__ = (Index("ix_fund_expense_event", "family_id", "event_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("family.id", ondelete="CASCADE"))
+    event_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contribution_event.id", ondelete="CASCADE")
+    )
+    amount: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(300))
+    spent_at: Mapped[date] = mapped_column(Date, default=date.today)
+    recorded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

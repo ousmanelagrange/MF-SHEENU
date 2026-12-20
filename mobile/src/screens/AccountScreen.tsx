@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 import { api, session } from "../api";
-import { Button, Field, s } from "../components/ui";
+import { Button, Field, FormScreen, s } from "../components/ui";
 import { colors, fonts } from "../theme";
 import type { SessionOut, UserOut } from "../types";
 
@@ -93,7 +93,7 @@ export function AccountScreen({ onLogout }: { onLogout: () => void }) {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+    <FormScreen>
       <Text style={s.h1}>Mon compte</Text>
       <Text style={[s.lead, { marginTop: 6, marginBottom: 16 }]}>
         {me ? `${me.email ?? me.phone ?? ""}` : "Chargement…"}
@@ -148,6 +148,6 @@ export function AccountScreen({ onLogout }: { onLogout: () => void }) {
           }}
         />
       </View>
-    </ScrollView>
+    </FormScreen>
   );
 }

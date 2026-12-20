@@ -4,6 +4,7 @@
 // passent par la file d'attente de sync.ts, qui les rejoue au retour du réseau.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
 
 const DEFAULT_API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 let _apiUrl = DEFAULT_API_URL;
@@ -206,58 +207,76 @@ export async function api<T>(path: string, opts: ApiOptions = {}): Promise<T> {
   return data;
 }
 
-/** Envoie une photo choisie sur l'appareil (expo-image-picker) et renvoie son adresse. */
-export async function uploadImage(asset: { uri: string; mimeType?: string | null; fileName?: string | null }): Promise<string> {
+type UploadAsset = { uri: string; mimeType?: string | null; fileName?: string | null; name?: string | null };
+
+async function postForm<T>(path: string, asset: UploadAsset, fallbackName: string, fallbackType: string): Promise<T> {
+  const name = asset.fileName ?? asset.name ?? fallbackName;
+  const type = asset.mimeType ?? fallbackType;
   const form = new FormData();
-  const name = asset.fileName ?? "photo.jpg";
-  const type = asset.mimeType ?? "image/jpeg";
   if (asset.uri.startsWith("blob:") || asset.uri.startsWith("data:")) {
-    // Version web : l'image est déjà dans le navigateur
     form.append("file", await (await fetch(asset.uri)).blob(), name);
   } else {
-    // iOS / Android : React Native lit le fichier à partir de son adresse locale
     form.append("file", { uri: asset.uri, name, type } as unknown as Blob);
   }
   const headers: Record<string, string> = {};
   if (cache.access) headers.Authorization = `Bearer ${cache.access}`;
   if (cache.family) headers["X-Family-Id"] = cache.family;
-  const res = await fetch(`${_apiUrl}/api/v1/uploads/image`, { method: "POST", headers, body: form });
-  if (!res.ok) throw new ApiError(res.status, "upload_failed", "L'envoi de la photo a échoué.");
-  return (await res.json()).url;
+
+  // expo/fetch (SDK 58 / RN 0.79+) rejette les objets React Native {uri,name,type} comme FormData part.
+  // XMLHttpRequest supporte ce format natif sur Android/iOS ; sur web on garde fetch.
+  if (Platform.OS === "web") {
+    const res = await fetch(`${_apiUrl}/api/v1${path}`, { method: "POST", headers, body: form });
+    const body = await res.text();
+    if (!res.ok) {
+      try {
+        const d = JSON.parse(body);
+        if (d?.detail?.code) throw new ApiError(res.status, d.detail.code, d.detail.message);
+      } catch (e) {
+        if (e instanceof ApiError) throw e;
+      }
+      throw new ApiError(res.status, "upload_failed", `L'envoi a échoué (${res.status}).`);
+    }
+    return JSON.parse(body) as T;
+  }
+
+  return await new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${_apiUrl}/api/v1${path}`);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    xhr.onload = () => {
+      const body = xhr.responseText;
+      const ok = xhr.status >= 200 && xhr.status < 300;
+      if (!ok) {
+        try {
+          const d = JSON.parse(body);
+          if (d?.detail?.code) return reject(new ApiError(xhr.status, d.detail.code, d.detail.message));
+        } catch {
+          /* corps non JSON */
+        }
+        return reject(new ApiError(xhr.status, "upload_failed", `L'envoi a échoué (${xhr.status}).`));
+      }
+      try {
+        resolve(JSON.parse(body) as T);
+      } catch {
+        reject(new ApiError(xhr.status, "upload_failed", "Réponse d'envoi invalide."));
+      }
+    };
+    xhr.onerror = () => reject(new ApiError(0, "offline", "Pas de connexion. Réessayez quand le réseau revient."));
+    xhr.send(form);
+  });
+}
+
+/** Envoie une photo choisie sur l'appareil (expo-image-picker) et renvoie son adresse. */
+export async function uploadImage(asset: UploadAsset): Promise<string> {
+  return (await postForm<{ url: string }>("/uploads/image", asset, "photo.jpg", "image/jpeg")).url;
 }
 
 /** Envoie la photo d'une fiche : la route dédiée enregistre aussi l'audit. */
-export async function uploadPersonPhoto(personId: string, asset: { uri: string; mimeType?: string | null; fileName?: string | null }): Promise<unknown> {
-  const form = new FormData();
-  const name = asset.fileName ?? "photo.jpg";
-  const type = asset.mimeType ?? "image/jpeg";
-  if (asset.uri.startsWith("blob:") || asset.uri.startsWith("data:")) {
-    form.append("file", await (await fetch(asset.uri)).blob(), name);
-  } else {
-    form.append("file", { uri: asset.uri, name, type } as unknown as Blob);
-  }
-  const headers: Record<string, string> = {};
-  if (cache.access) headers.Authorization = `Bearer ${cache.access}`;
-  if (cache.family) headers["X-Family-Id"] = cache.family;
-  const res = await fetch(`${_apiUrl}/api/v1/persons/${personId}/photo`, { method: "POST", headers, body: form });
-  if (!res.ok) throw new ApiError(res.status, "upload_failed", "L'envoi de la photo a échoué.");
-  return await res.json();
+export async function uploadPersonPhoto(personId: string, asset: UploadAsset): Promise<unknown> {
+  return await postForm(`/persons/${personId}/photo`, asset, "photo.jpg", "image/jpeg");
 }
 
 /** Envoie un enregistrement audio/vidéo et renvoie son adresse et sa nature. */
-export async function uploadMedia(asset: { uri: string; mimeType?: string | null; fileName?: string | null }): Promise<{ url: string; kind: "audio" | "video" }> {
-  const form = new FormData();
-  const name = asset.fileName ?? "recit.m4a";
-  const type = asset.mimeType ?? "audio/m4a";
-  if (asset.uri.startsWith("blob:") || asset.uri.startsWith("data:")) {
-    form.append("file", await (await fetch(asset.uri)).blob(), name);
-  } else {
-    form.append("file", { uri: asset.uri, name, type } as unknown as Blob);
-  }
-  const headers: Record<string, string> = {};
-  if (cache.access) headers.Authorization = `Bearer ${cache.access}`;
-  if (cache.family) headers["X-Family-Id"] = cache.family;
-  const res = await fetch(`${_apiUrl}/api/v1/uploads/media`, { method: "POST", headers, body: form });
-  if (!res.ok) throw new ApiError(res.status, "upload_failed", "L'envoi du fichier audio a échoué.");
-  return await res.json();
+export async function uploadMedia(asset: UploadAsset): Promise<{ url: string; kind: "audio" | "video" }> {
+  return await postForm<{ url: string; kind: "audio" | "video" }>("/uploads/media", asset, "recit.m4a", "audio/m4a");
 }

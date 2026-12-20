@@ -11,6 +11,19 @@ from app.modules.contributions.service import Row
 CURRENCY_LABELS = {"XAF": "FCFA", "XOF": "FCFA", "EUR": "€", "USD": "$", "GBP": "£", "CAD": "$ CA"}
 STATUS_LABELS = {"paid": "à jour", "partial": "partiel", "unpaid": "non payé", "exempt": "exempté"}
 STATUS_MARKS = {"paid": "✅", "partial": "⏳", "unpaid": "❌", "exempt": "➖"}
+KIND_LABELS = {
+    "mourning": "Deuil",
+    "wedding": "Mariage",
+    "birth": "Naissance",
+    "sickness": "Maladie",
+    "congress": "Congrès",
+    "meeting": "Réunion / Gouon",
+    "project": "Projet",
+    "annual": "Cotisation annuelle",
+    "fund": "Caisse / Fonds",
+    "regular": "Cotisation régulière",
+    "other": "Collecte",
+}
 
 
 def money(amount: int, currency: str) -> str:
@@ -26,7 +39,8 @@ def recap_text(
     only_unpaid: bool = False,
 ) -> str:
     """Message prêt à coller dans le groupe WhatsApp (le gras WhatsApp s'écrit *ainsi*)."""
-    lines = [f"*Cotisation : {event.title}*"]
+    kind = KIND_LABELS.get(event.kind, "Collecte")
+    lines = [f"*{kind} : {event.title}*"]
     if event.deadline:
         lines.append(f"Échéance : {event.deadline.strftime('%d/%m/%Y')}")
     target = event.target_amount or totals.due
@@ -51,6 +65,23 @@ def recap_text(
             else money(r.paid, event.currency)
         )
         lines.append(f"{i}. {graph.display_name(r.person_id)} : {amounts} {STATUS_MARKS[r.status]}")
+    top = sorted(
+        [
+            (r, r.paid)
+            for r in rows
+            if r.person_id in graph.persons and r.paid > 0 and r.status != "exempt"
+        ],
+        key=lambda item: (-item[1], graph.display_name(item[0].person_id)),
+    )[: getattr(event, "honor_count", 3) or 3]
+    if top and not only_unpaid:
+        lines.append("")
+        title = (getattr(event, "honor_title", None) or "Tableau d'honneur").strip()
+        icon = (getattr(event, "honor_icon", None) or "").strip()
+        lines.append(f"*{(icon + ' ') if icon else ''}{title} :*")
+        for i, (r, amount) in enumerate(top, start=1):
+            lines.append(
+                f"{i}. {graph.display_name(r.person_id)} : {money(amount, event.currency)}"
+            )
     lines.append("")
     lines.append("Détail et paiements sur Sheenu.")
     return "\n".join(lines)

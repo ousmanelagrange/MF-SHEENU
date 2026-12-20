@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import { api, uploadMedia } from "../api";
 import { PersonPicker } from "../components/PersonPicker";
-import { Button, Field, PersonRow, s } from "../components/ui";
+import { Button, Field, FormScreen, PersonRow, s } from "../components/ui";
 import { pickAudios, type PickedAudio } from "../pickAudios";
 import { colors, fonts } from "../theme";
 import type { PersonSummary } from "../types";
@@ -82,7 +82,7 @@ export function NarrativeFormScreen({ onDone }: { onDone: (id: string) => void }
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <FormScreen>
       <Text style={s.h1}>Nouveau récit</Text>
       <Field label="Titre" value={title} onChangeText={setTitle} placeholder="L'arrivée de la reine à Foumban" />
       <Field label="Langue du récit" value={language} onChangeText={setLanguage} placeholder="Shüpamom (bamoun)" />
@@ -139,6 +139,6 @@ export function NarrativeFormScreen({ onDone }: { onDone: (id: string) => void }
       <Field label="Texte de départ (facultatif)" value={transcript} onChangeText={setTranscript} multiline style={{ minHeight: 140, textAlignVertical: "top" }} />
       {busy && <ActivityIndicator style={{ marginVertical: 10 }} />}
       <Button title={busy ? "Envoi en cours…" : "Enregistrer le récit"} onPress={save} disabled={busy || !title.trim()} />
-    </ScrollView>
+    </FormScreen>
   );
 }

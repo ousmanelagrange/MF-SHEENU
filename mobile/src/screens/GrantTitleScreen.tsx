@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 import { api } from "../api";
-import { s } from "../components/ui";
+import { FormScreen, s } from "../components/ui";
 import { colors, fonts } from "../theme";
 import type { Title } from "../types";
 
@@ -27,7 +27,7 @@ export function GrantTitleScreen({ id, onDone }: { id: string; onDone: () => voi
   if (!titles) return <ActivityIndicator style={{ marginTop: 40 }} />;
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ padding: 20 }}>
+    <FormScreen>
       <Text style={s.h1}>Attribuer un titre</Text>
       <Text style={[s.lead, { marginTop: 6, marginBottom: 16 }]}>Choisissez le titre à conférer à cette personne.</Text>
       {titles.map((t) => (
@@ -46,6 +46,6 @@ export function GrantTitleScreen({ id, onDone }: { id: string; onDone: () => voi
         </Pressable>
       ))}
       {titles.length === 0 && <Text style={s.lead}>Aucun titre dans cette famille.</Text>}
-    </ScrollView>
+    </FormScreen>
   );
 }

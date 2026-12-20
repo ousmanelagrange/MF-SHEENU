@@ -210,7 +210,7 @@ def test_recap_export_and_history(client, api):
         {"person_id": ids["a"], "amount": 20000, "method": "cash"},
     )
     text = ali.get(f"/contributions/events/{eid}/recap").json()["text"]
-    assert text.startswith("*Cotisation : Deuil de Ngougouré*")
+    assert text.startswith("*Deuil : Deuil de Ngougouré*")
     assert "Échéance : 15/12/2026" in text
     assert "Alpha : 20 000 FCFA / 20 000 FCFA ✅" in text
     unpaid = ali.get(f"/contributions/events/{eid}/recap", params={"only_unpaid": True}).json()[
@@ -239,3 +239,26 @@ def test_member_sees_only_own_declarations(client, api):
     seen = ali.get(f"/contributions/events/{eid}/payments").json()
     assert [p["person"]["first_name"] for p in seen] == ["Ali"]
     assert len(treasurer.get(f"/contributions/events/{eid}/payments").json()) == 2
+
+
+def test_recap_honor_roll(client, api):
+    ids, treasurer, ali, event = setup(client, api)
+    eid = event["id"]
+    # trois gros donateurs, montants différents (dont un dépasse le dû)
+    treasurer.post(
+        f"/contributions/events/{eid}/payments",
+        {"person_id": ids["a"], "amount": 20000, "method": "cash"},
+    )
+    treasurer.post(
+        f"/contributions/events/{eid}/payments",
+        {"person_id": ids["b"], "amount": 25000, "method": "cash"},
+    )
+    treasurer.post(
+        f"/contributions/events/{eid}/payments",
+        {"person_id": ids["a1"], "amount": 30000, "method": "cash"},
+    )
+    text = api.get(f"/contributions/events/{eid}/recap").json()["text"]
+    assert "*Tableau d'honneur :*" in text
+    # ordre décroissant des montants
+    honor = text.split("*Tableau d'honneur :*\n", 1)[1]
+    assert honor.index("1. Ali") < honor.index("2. Beta") < honor.index("3. Alpha")

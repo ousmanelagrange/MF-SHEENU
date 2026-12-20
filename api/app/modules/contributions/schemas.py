@@ -9,9 +9,11 @@ from pydantic import BaseModel, Field, field_validator
 from app.core.schemas import ORM
 from app.modules.persons.schemas import PersonSummary
 
-EventKind = Literal["mourning", "wedding", "birth", "project", "annual", "other"]
+EventKind = Literal["mourning", "wedding", "birth", "sickness", "congress", "meeting", "project", "annual", "fund", "regular", "other"]
 PaymentMethod = Literal["mobile_money", "cash", "bank", "other"]
 DueStatus = Literal["paid", "partial", "unpaid", "exempt"]
+PeriodKind = Literal["weekly", "monthly", "quarterly", "yearly"]
+TransferStatus = Literal["none", "pending", "transferred"]
 
 
 # ---------- Barèmes ----------
@@ -65,6 +67,15 @@ class EventIn(BaseModel):
     deadline: date | None = None
     target_amount: int | None = Field(default=None, ge=0)
     concerned_person_id: UUID | None = None
+    beneficiary_person_id: UUID | None = None
+    amount_per_person: int | None = Field(default=None, ge=0)
+    min_amount: int | None = Field(default=None, ge=0)
+    period_kind: PeriodKind | None = None
+    period_start: date | None = None
+    period_end: date | None = None
+    honor_title: str | None = Field(default=None, max_length=80)
+    honor_icon: str | None = Field(default=None, max_length=16)
+    honor_count: int = Field(default=3, ge=1, le=10)
 
 
 class EventUpdate(BaseModel):
@@ -72,6 +83,19 @@ class EventUpdate(BaseModel):
     description: str | None = None
     deadline: date | None = None
     target_amount: int | None = Field(default=None, ge=0)
+    beneficiary_person_id: UUID | None = None
+    amount_per_person: int | None = Field(default=None, ge=0)
+    min_amount: int | None = Field(default=None, ge=0)
+    period_kind: PeriodKind | None = None
+    period_start: date | None = None
+    period_end: date | None = None
+    honor_title: str | None = Field(default=None, max_length=80)
+    honor_icon: str | None = Field(default=None, max_length=16)
+    honor_count: int | None = Field(default=None, ge=1, le=10)
+    transfer_status: TransferStatus | None = None
+    transfer_amount: int | None = Field(default=None, ge=0)
+    transfer_note: str | None = None
+    transferred_at: datetime | None = None
 
 
 class Totals(BaseModel):
@@ -83,6 +107,8 @@ class Totals(BaseModel):
     partial: int
     unpaid: int
     exempt: int
+    spent: int = 0
+    balance: int = 0
 
 
 class EventOut(ORM):
@@ -94,6 +120,20 @@ class EventOut(ORM):
     deadline: date | None
     target_amount: int | None
     concerned_person_id: UUID | None
+    beneficiary_person_id: UUID | None
+    amount_per_person: int | None
+    min_amount: int | None
+    period_kind: str | None
+    period_start: date | None
+    period_end: date | None
+    honor_title: str | None
+    honor_icon: str | None
+    honor_count: int
+    transfer_status: str
+    transfer_amount: int | None
+    transfer_note: str | None
+    transfer_proof_url: str | None
+    transferred_at: datetime | None
     status: str
     created_at: datetime
     closed_at: datetime | None
@@ -168,3 +208,24 @@ class PersonContribution(BaseModel):
 
 class RecapOut(BaseModel):
     text: str
+
+
+class FundExpenseIn(BaseModel):
+    amount: int = Field(gt=0)
+    reason: str = Field(min_length=2, max_length=300)
+    spent_at: date | None = None
+
+
+class FundExpenseOut(ORM):
+    id: UUID
+    amount: int
+    reason: str
+    spent_at: date
+    recorded_by: UUID
+    created_at: datetime
+
+
+class HonorRow(BaseModel):
+    person: PersonSummary
+    amount: int
+    rank: int

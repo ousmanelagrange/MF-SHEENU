@@ -16,7 +16,7 @@ export function FamiliesScreen({ onPick, onLogout }: { onPick: (f: MyFamily) => 
   }, []);
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 140 }}>
       <Text style={[s.lead, { padding: 20 }]}>
         Comme des groupes WhatsApp : dans chaque famille vous avez votre rôle et votre fiche, et aucune ne voit les autres.
       </Text>

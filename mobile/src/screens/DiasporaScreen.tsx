@@ -26,7 +26,7 @@ export function DiasporaScreen({ onOpenPerson }: { onOpenPerson: (id: string) =>
   const max = data.countries[0]?.count ?? 1;
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 40 }}>
+    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 140 }}>
       <Text style={[s.lead, { padding: 20 }]}>
         {data.living - data.unknown} personnes vivantes dans {data.countries.length} pays.
         {data.unknown ? ` Pays inconnu pour ${data.unknown} autres.` : ""}

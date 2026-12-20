@@ -1,7 +1,19 @@
 // Briques d'interface mobiles : marque ntienya, portrait, badge de titre, ligne de personne, champ, bouton.
 
-import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { useState, type ReactNode } from "react";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ScrollViewProps,
+  type TextInputProps,
+} from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 import { colors, fonts } from "../theme";
 import type { PersonSummary } from "../types";
@@ -148,6 +160,33 @@ export function Button({
   );
 }
 
+export function FormScreen({
+  children,
+  style,
+  contentContainerStyle,
+  keyboardVerticalOffset = 96,
+  ...props
+}: ScrollViewProps & { children: ReactNode; keyboardVerticalOffset?: number }) {
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.cotton }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={keyboardVerticalOffset}
+    >
+      <ScrollView
+        style={[{ backgroundColor: colors.cotton }, style]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={[{ padding: 20, paddingBottom: 140, flexGrow: 1 }, contentContainerStyle]}
+        {...props}
+      >
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
 export const s = StyleSheet.create({
   row: {
     flexDirection: "row",
@@ -183,7 +222,32 @@ export const s = StyleSheet.create({
   lead: { fontFamily: fonts.ui, fontSize: 15, color: colors.muted, lineHeight: 22 },
   section: { fontFamily: fonts.uiSemi, fontSize: 14, color: colors.muted, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 8 },
   error: { fontFamily: fonts.ui, color: colors.camwood, marginBottom: 12 },
+  screen: { flex: 1, backgroundColor: colors.cotton },
+  eyebrow: { fontFamily: fonts.uiSemi, fontSize: 13, color: colors.muted, textTransform: "uppercase", letterSpacing: 0.4 },
+  field: { borderWidth: 1, borderColor: colors.line, borderRadius: 6, paddingHorizontal: 12, paddingVertical: 10, fontFamily: fonts.ui, fontSize: 15, color: colors.indigo900, backgroundColor: colors.white },
+  secondaryBtn: { borderWidth: 1, borderColor: colors.line, borderRadius: 6, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.white },
+  secondaryBtnText: { fontFamily: fonts.uiSemi, fontSize: 14, color: colors.indigo700 },
+  primaryBtn: { borderRadius: 6, paddingVertical: 13, alignItems: "center", backgroundColor: colors.indigo700 },
+  primaryBtnText: { fontFamily: fonts.uiSemi, fontSize: 16, color: colors.white },
 });
+
+
+export function Loader() {
+  return (
+    <View style={{ padding: 40, alignItems: "center" }}>
+      <Text style={{ fontFamily: fonts.ui, color: colors.muted }}>Chargement…</Text>
+    </View>
+  );
+}
+
+export function Empty({ icon, text }: { icon?: string; text: string }) {
+  return (
+    <View style={{ padding: 32, alignItems: "center", gap: 8 }}>
+      {!!icon && <Text style={{ fontSize: 28 }}>{icon}</Text>}
+      <Text style={{ fontFamily: fonts.ui, color: colors.muted, textAlign: "center", lineHeight: 21 }}>{text}</Text>
+    </View>
+  );
+}
 
 /** Choix entre quelques vues (ex. « À valider » / « Mes propositions »). */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {

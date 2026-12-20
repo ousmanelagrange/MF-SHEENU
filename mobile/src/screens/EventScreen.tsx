@@ -8,7 +8,7 @@ import { isQueued, send, tellQueued } from "../sync";
 import { Button, Field, PersonRow, s } from "../components/ui";
 import { STATUS_COLORS, STATUS_LABELS, money } from "../money";
 import { colors, fonts } from "../theme";
-import type { ContributionEvent, DueRow, DueStatus, Payment } from "../types";
+import type { ContributionEvent, ContributionKind, DueRow, DueStatus, Payment } from "../types";
 import { ProgressBar } from "./ContributionsScreen";
 
 const METHODS: [Payment["method"], string][] = [
@@ -16,6 +16,17 @@ const METHODS: [Payment["method"], string][] = [
   ["cash", "Espèces"],
   ["bank", "Virement"],
 ];
+
+const KIND_LABELS: Record<ContributionKind, string> = {
+  mourning: "Deuil",
+  wedding: "Mariage",
+  birth: "Naissance",
+  project: "Projet",
+  annual: "Cotisation annuelle",
+  fund: "Caisse / Fonds",
+  regular: "Cotisation régulière",
+  other: "Autre",
+};
 
 export function EventScreen({ id, meId, onOpenPerson }: { id: string; meId: string | null; onOpenPerson: (id: string) => void }) {
   const [event, setEvent] = useState<ContributionEvent | null>(null);
@@ -56,9 +67,10 @@ export function EventScreen({ id, meId, onOpenPerson }: { id: string; meId: stri
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 48 }}>
+    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
       <View style={{ padding: 20, gap: 14, backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line }}>
         <Text style={s.h1}>{event.title}</Text>
+        <Text style={s.sub}>{KIND_LABELS[event.kind] ?? "Collecte"}{event.deadline ? ` · échéance ${new Date(event.deadline).toLocaleDateString("fr-FR")}` : ""}</Text>
         {event.description && <Text style={s.lead}>{event.description}</Text>}
         <ProgressBar event={event} />
         <Text style={s.sub}>
@@ -109,6 +121,13 @@ export function EventScreen({ id, meId, onOpenPerson }: { id: string; meId: stri
             </View>
           ))}
         </>
+      )}
+
+      {event.status === "closed" && (
+        <View style={{ margin: 16, marginBottom: 0, padding: 14, borderRadius: 8, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, gap: 4 }}>
+          <Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo900 }}>Historique conservé</Text>
+          <Text style={s.sub}>Cette collecte est clôturée. Les montants et paiements restent visibles pour tous les membres.</Text>
+        </View>
       )}
 
       <View style={{ flexDirection: "row", gap: 6, paddingHorizontal: 16, paddingTop: 20, flexWrap: "wrap" }}>

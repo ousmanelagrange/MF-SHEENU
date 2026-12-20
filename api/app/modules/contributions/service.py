@@ -16,13 +16,14 @@ from sqlalchemy import select
 
 from app.core.deps import FamilyContext
 from app.core.errors import bad_request, forbidden, not_found
-from app.genealogy.graph import FamilyGraph
+from app.genealogy.graph import FamilyGraph, load_graph
 from app.models import (
     ContributionDue,
     ContributionEvent,
     ContributionPayment,
     ContributionScale,
     EventStatus,
+    FundExpense,
     PaymentStatus,
     Role,
 )
@@ -112,6 +113,105 @@ def scale_snapshot(scale: ContributionScale) -> dict:
     }
 
 
+def count_periods(kind: str | None, start: date | None, end: date | None) -> int:
+    """Nombre d'échéances inclusives pour une cotisation régulière."""
+    if not kind or not start or not end or end < start:
+        return 0
+    if kind == "weekly":
+        return ((end - start).days // 7) + 1
+    if kind == "monthly":
+        return (end.year - start.year) * 12 + (end.month - start.month) + 1
+    if kind == "quarterly":
+        months = (end.year - start.year) * 12 + (end.month - start.month)
+        return (months // 3) + 1
+    if kind == "yearly":
+        return (end.year - start.year) + 1
+    return 0
+
+
+def eligible_members(graph: FamilyGraph) -> list[UUID]:
+    return [pid for pid, p in graph.persons.items() if p.is_living]
+
+
+def fixed_dues(
+    graph: FamilyGraph,
+    amount_per_person: int,
+    *,
+    include_spouses: bool = True,
+    exempt_under_age: int | None = None,
+    on: date | None = None,
+) -> dict[UUID, int]:
+    on = on or date.today()
+    dues: dict[UUID, int] = {}
+    for pid, p in graph.persons.items():
+        if not p.is_living:
+            continue
+        if not include_spouses and is_by_alliance(graph, pid):
+            continue
+        if exempt_under_age is not None:
+            age = age_on(p, on)
+            if age is not None and age < exempt_under_age:
+                continue
+        dues[pid] = amount_per_person
+    return dues
+
+
+def total_spent(ctx: FamilyContext, event_id: UUID) -> int:
+    return sum(
+        ctx.db.scalars(select(FundExpense.amount).where(FundExpense.event_id == event_id)) or []
+    )
+
+
+def sync_fixed_dues(ctx: FamilyContext, event: ContributionEvent, dues: dict[UUID, int]) -> None:
+    """Crée/met à jour les montants dus calculés ; ne touche pas aux exemptés manuels."""
+    existing = {
+        d.person_id: d
+        for d in ctx.db.scalars(select(ContributionDue).where(ContributionDue.event_id == event.id))
+    }
+    for pid, amount in dues.items():
+        row = existing.get(pid)
+        if row is None:
+            ctx.db.add(
+                ContributionDue(
+                    family_id=ctx.family.id, event_id=event.id, person_id=pid, amount=amount
+                )
+            )
+        elif not row.exempt:
+            row.amount = amount
+    # membres qui ne sont plus éligibles : on conserve l'historique si déjà payé, sinon on supprime
+    for pid, row in existing.items():
+        if pid in dues:
+            continue
+        paid = ctx.db.scalar(
+            select(ContributionPayment.amount).where(
+                ContributionPayment.event_id == event.id,
+                ContributionPayment.person_id == pid,
+                ContributionPayment.status == PaymentStatus.VALIDATED,
+            )
+        )
+        if not paid:
+            ctx.db.delete(row)
+
+
+def recompute_event_dues(ctx: FamilyContext, event: ContributionEvent) -> int:
+    """Recalcule les dus pour les modes fonds fixe / régulière. Retourne le nombre de membres."""
+    graph = load_graph(ctx)
+    if event.kind == "fund":
+        base = event.amount_per_person or 0
+        members = fixed_dues(graph, base)
+        n = len(members) or 1
+        extra = (total_spent(ctx, event.id) + n - 1) // n
+        dues = {pid: base + extra for pid in members}
+    elif event.kind == "regular":
+        base = event.amount_per_person or 0
+        periods = count_periods(event.period_kind, event.period_start, event.period_end)
+        dues = fixed_dues(graph, base * max(periods, 1)) if base else {}
+    else:
+        return 0
+    sync_fixed_dues(ctx, event, dues)
+    return len(dues)
+
+
 # ---------- État d'un événement ----------
 
 
@@ -170,13 +270,17 @@ def event_rows(ctx: FamilyContext, event: ContributionEvent) -> list[Row]:
 def totals(ctx: FamilyContext, event: ContributionEvent) -> Totals:
     rows = event_rows(ctx, event)
     counted = [r for r in rows if r.due and r.status != "exempt"]
+    spent = total_spent(ctx, event.id) if event.kind == "fund" else 0
+    collected = sum(r.paid for r in rows)
     return Totals(
         due=sum(r.amount for r in counted),
-        collected=sum(r.paid for r in rows),
+        collected=collected,
         pending=sum(paid_by_person(ctx, event.id, PaymentStatus.DECLARED).values()),
         persons_due=len(counted),
         paid=sum(1 for r in counted if r.status == "paid"),
         partial=sum(1 for r in counted if r.status == "partial"),
         unpaid=sum(1 for r in counted if r.status == "unpaid"),
         exempt=sum(1 for r in rows if r.status == "exempt"),
+        spent=spent,
+        balance=collected - spent,
     )

@@ -119,7 +119,7 @@ export function TreeScreen({ onOpen, focusId: initialFocusId }: { onOpen: (id: s
         />
       </View>
       <ScrollView ref={scroller} horizontal contentContainerStyle={{ minWidth: "100%" }}>
-        <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 140 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <Svg width={width} height={height}>
             <G scale={zoom} translate={`${(PAD - x0) * zoom}, ${(PAD - y0) * zoom}`}>
               {laid.links.map(({ source, target }) => (

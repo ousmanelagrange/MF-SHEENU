@@ -7,6 +7,7 @@ from app.models.contribution import (
     ContributionPayment,
     ContributionScale,
     EventStatus,
+    FundExpense,
     PaymentStatus,
 )
 from app.models.delegation import Delegation
@@ -53,6 +54,7 @@ RLS_TABLES = (
     "contribution_event",
     "contribution_due",
     "contribution_payment",
+    "fund_expense",
     "post",
     "poll_option",
     "poll_vote",
@@ -89,6 +91,7 @@ __all__ = [
     "ContributionEvent",
     "ContributionDue",
     "ContributionPayment",
+    "FundExpense",
     "EventStatus",
     "PaymentStatus",
     "Post",

@@ -6,29 +6,18 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { DefaultTheme, NavigationContainer, type NavigationProp } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { api, session } from "./api";
+import { api } from "./api";
 import {
-  AccountIcon,
-  AuditIcon,
   BellIcon,
-  BookIcon,
-  CrownIcon,
-  DataIcon,
-  DocIcon,
   FeedIcon,
-  GlobeIcon,
-  LinkIcon,
-  LogoutIcon,
   MoreIcon,
   PeopleIcon,
-  SwitchIcon,
   TreeIcon,
   WalletIcon,
 } from "./components/icons";
 import { OfflineBanner } from "./components/OfflineBanner";
-import { s } from "./components/ui";
 import { AccountScreen } from "./screens/AccountScreen";
 import { AddRelativeScreen, type RelativeKind } from "./screens/AddRelativeScreen";
 import { AlbumFormScreen } from "./screens/AlbumFormScreen";
@@ -47,6 +36,7 @@ import { MemoryScreen } from "./screens/MemoryScreen";
 import { NarrativeFormScreen } from "./screens/NarrativeFormScreen";
 import { NarrativeScreen } from "./screens/NarrativeScreen";
 import { NotificationsScreen } from "./screens/NotificationsScreen";
+import { MoreScreen } from "./screens/MoreScreen";
 import { PendingScreen } from "./screens/PendingScreen";
 import { PersonFormScreen } from "./screens/PersonFormScreen";
 import { prefetch } from "./offline";
@@ -58,7 +48,7 @@ import { ProposalsScreen } from "./screens/ProposalsScreen";
 import { TitlesScreen } from "./screens/TitlesScreen";
 import { TreeScreen } from "./screens/TreeScreen";
 import { colors, fonts } from "./theme";
-import { ROLE_LABELS, type MyFamily } from "./types";
+import { type MyFamily } from "./types";
 
 type RootRoutes = {
   Families: undefined;
@@ -290,12 +280,7 @@ function MainTabs({
 }) {
   const insets = useSafeAreaInsets();
   const open = (id: string) => nav.navigate("Person", { id });
-  const confirmLogout = () => {
-    Alert.alert("Se déconnecter", "Voulez-vous vous déconnecter de cet appareil ?", [
-      { text: "Annuler", style: "cancel" },
-      { text: "Se déconnecter", style: "destructive", onPress: onLogout },
-    ]);
-  };
+
   return (
     <Tabs.Navigator
       screenOptions={({ route }) => ({
@@ -350,77 +335,9 @@ function MainTabs({
           tabBarBadgeStyle: { backgroundColor: colors.brass },
         }}
       >
-        {() => {
-          const isAdmin = family?.role === "admin";
-          const canManageMembers = isAdmin || family?.role === "branch_head";
-          return (
-            <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ paddingBottom: 40 }}>
-              <Text style={[s.lead, { padding: 20 }]}>
-                {family?.name}, {ROLE_LABELS[family?.role ?? "member"]?.toLowerCase()}
-              </Text>
-              <MenuRow icon={<BellIcon color={colors.indigo700} />} label="Notifications" count={unread} countLabel="nouvelle(s)" onPress={() => { onRefreshCounts(); nav.navigate("Notifications"); }} />
-              {waiting > 0 && <MenuRow icon={<DocIcon color={colors.indigo700} />} label="Envois en attente" count={waiting} countLabel="à envoyer" onPress={() => nav.navigate("Pending")} />}
-              {family?.person_id && <MenuRow icon={<AccountIcon color={colors.indigo700} />} label="Ma fiche" onPress={() => open(family.person_id!)} />}
-              <MenuRow icon={<AccountIcon color={colors.indigo700} />} label="Mon compte" onPress={() => nav.navigate("Account")} />
-              <MenuRow icon={<LinkIcon color={colors.indigo700} />} label="Lien de parenté" onPress={() => nav.navigate("Kinship")} />
-              <MenuRow icon={<BookIcon color={colors.indigo700} />} label="Mémoire de la famille" onPress={() => nav.navigate("Memory")} />
-              <MenuRow icon={<GlobeIcon color={colors.indigo700} />} label="La famille dans le monde" onPress={() => nav.navigate("Diaspora")} />
-              <MenuRow icon={<DocIcon color={colors.indigo700} />} label="Propositions" count={toReview} onPress={() => nav.navigate("Proposals")} />
-              <MenuRow icon={<CrownIcon color={colors.indigo700} />} label="Titres" onPress={() => nav.navigate("Titles")} />
-              {canManageMembers && <MenuRow icon={<PeopleIcon color={colors.indigo700} />} label="Membres et invitations" onPress={() => nav.navigate("Members")} />}
-              {isAdmin && <MenuRow icon={<DataIcon color={colors.indigo700} />} label="Données" onPress={() => nav.navigate("Data")} />}
-              {isAdmin && <MenuRow icon={<AuditIcon color={colors.indigo700} />} label="Journal" onPress={() => nav.navigate("Audit")} />}
-              <MenuRow
-                icon={<SwitchIcon color={colors.indigo700} />}
-                label="Changer de famille"
-                onPress={() => {
-                  Alert.alert("Changer de famille", "Revenir au choix de la famille ?", [
-                    { text: "Annuler", style: "cancel" },
-                    { text: "Changer", onPress: async () => { await session.setFamily(null); nav.navigate("Families"); } },
-                  ]);
-                }}
-              />
-              <MenuRow icon={<LogoutIcon color={colors.camwood} />} label="Se déconnecter" danger onPress={confirmLogout} />
-            </ScrollView>
-          );
-        }}
+        {() => <MoreScreen family={family} unread={unread} waiting={waiting} onOpenPerson={open} nav={nav} onLogout={onLogout} />}
       </Tabs.Screen>
     </Tabs.Navigator>
   );
 }
 
-function MenuRow({
-  label,
-  count,
-  countLabel = "à valider",
-  onPress,
-  icon,
-  danger,
-}: {
-  label: string;
-  count?: number;
-  countLabel?: string;
-  onPress: () => void;
-  icon?: React.ReactNode;
-  danger?: boolean;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        s.row,
-        { alignItems: "center", gap: 12 },
-        danger && { backgroundColor: "#FFF8F7" },
-        pressed && { backgroundColor: danger ? "#FBEAE8" : colors.indigo50 },
-      ]}
-    >
-      {icon ? <View style={{ width: 24, alignItems: "center" }}>{icon}</View> : null}
-      <Text style={[s.name, { fontFamily: fonts.uiMedium, fontSize: 16, flex: 1, color: danger ? colors.camwood : colors.indigo900 }]}>{label}</Text>
-      {!!count && (
-        <Text style={[s.meta, { color: colors.brass, fontFamily: fonts.uiSemi }]}>
-          {count} {countLabel}
-        </Text>
-      )}
-    </Pressable>
-  );
-}

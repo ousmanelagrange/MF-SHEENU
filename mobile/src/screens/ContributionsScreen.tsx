@@ -64,7 +64,10 @@ export function ContributionsScreen({ onOpen, canManage }: { onOpen: (id: string
   return (
     <ScrollView
       style={{ backgroundColor: colors.cotton }}
-      contentContainerStyle={{ paddingBottom: 40 }}
+      contentContainerStyle={{ paddingBottom: 140 }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -88,6 +91,8 @@ export function ContributionsScreen({ onOpen, canManage }: { onOpen: (id: string
               <TextInput value={title} onChangeText={setTitle} placeholder="Intitulé (ex. Deuil de ...)" placeholderTextColor={colors.muted} style={s.input} />
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {([
+                  ["fund", "Caisse / Fonds"],
+                  ["regular", "Régulière"],
                   ["mourning", "Deuil"],
                   ["wedding", "Mariage"],
                   ["birth", "Naissance"],

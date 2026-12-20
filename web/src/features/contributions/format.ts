@@ -16,6 +16,8 @@ export const KIND_LABELS: Record<ContributionEvent["kind"], string> = {
   birth: "Naissance",
   project: "Projet",
   annual: "Cotisation annuelle",
+  fund: "Caisse / Fonds",
+  regular: "Cotisation régulière",
   other: "Autre",
 };
 

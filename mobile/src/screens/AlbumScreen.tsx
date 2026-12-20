@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, uploadImage } from "../api";
 import { Button, s } from "../components/ui";
 import type { Album, AlbumPhoto } from "../memory";
@@ -11,6 +12,7 @@ import { colors, fonts } from "../theme";
 
 export function AlbumScreen({ id }: { id: string }) {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [album, setAlbum] = useState<Album | null>(null);
   const [open, setOpen] = useState<AlbumPhoto | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,7 +47,7 @@ export function AlbumScreen({ id }: { id: string }) {
         numColumns={3}
         keyExtractor={(p) => p.id}
         columnWrapperStyle={{ gap: 2 }}
-        contentContainerStyle={{ gap: 2, paddingBottom: 100 }}
+        contentContainerStyle={{ gap: 2, paddingBottom: 120 + insets.bottom }}
         ListHeaderComponent={
           <View style={{ padding: 20, gap: 6 }}>
             <Text style={[s.h1, { fontSize: 24 }]}>{album.title}</Text>
@@ -61,7 +63,7 @@ export function AlbumScreen({ id }: { id: string }) {
           </Pressable>
         )}
       />
-      <View style={{ position: "absolute", left: 20, right: 20, bottom: 20 }}>
+      <View style={{ position: "absolute", left: 20, right: 20, bottom: 20 + Math.max(insets.bottom, 8) }}>
         {busy ? <ActivityIndicator /> : <Button title="Ajouter des photos" onPress={add} />}
       </View>
 

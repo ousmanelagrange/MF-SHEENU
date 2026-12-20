@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from "rea
 import { api, uploadMedia } from "../api";
 import { isQueued, send, tellQueued } from "../sync";
 import { AudioPlayer } from "../components/AudioPlayer";
+import { VideoPlayer } from "../components/VideoPlayer";
 import { Button, PersonRow, s, Segmented } from "../components/ui";
 import { LAYERS, when, type LayerName, type Narrative } from "../memory";
 import { pickAudios } from "../pickAudios";
@@ -61,7 +62,7 @@ export function NarrativeScreen({ id, onOpenPerson }: { id: string; onOpenPerson
   return (
     <ScrollView
       style={{ backgroundColor: colors.cotton }}
-      contentContainerStyle={{ paddingBottom: 48 }}
+      contentContainerStyle={{ paddingBottom: 140 }}
       keyboardShouldPersistTaps="handled"
     >
       <View style={{ padding: 20, gap: 8 }}>
@@ -71,21 +72,17 @@ export function NarrativeScreen({ id, onOpenPerson }: { id: string; onOpenPerson
         {(n.media ?? []).length > 0 ? (
           <View style={{ marginTop: 10, gap: 8 }}>
             {n.media.map((m, k) => (
-              <View key={`${m.url}-${k}`}>
-                <Text style={{ fontFamily: fontNames.uiSemi, fontSize: 12, color: palette.muted, marginBottom: 4 }}>
+              <View key={`${m.url}-${k}`} style={{ gap: 6 }}>
+                <Text style={{ fontFamily: fontNames.uiSemi, fontSize: 12, color: palette.muted }}>
                   {m.kind === "audio" ? `Enregistrement ${k + 1}` : `Vidéo ${k + 1}`}
                 </Text>
-                {m.kind === "audio" ? (
-                  <AudioPlayer uri={m.url} />
-                ) : (
-                  <Text style={{ fontFamily: fontNames.ui, fontSize: 13, color: palette.indigo700 }}>{m.url}</Text>
-                )}
+                {m.kind === "audio" ? <AudioPlayer uri={m.url} /> : <VideoPlayer uri={m.url} />}
               </View>
             ))}
           </View>
-        ) : n.media_url && n.media_kind === "audio" ? (
-          <View style={{ marginTop: 10 }}>
-            <AudioPlayer uri={n.media_url} />
+        ) : n.media_url ? (
+          <View style={{ marginTop: 10, gap: 6 }}>
+            {n.media_kind === "audio" ? <AudioPlayer uri={n.media_url} /> : <VideoPlayer uri={n.media_url!} />}
           </View>
         ) : null}
         {n.can_edit && (

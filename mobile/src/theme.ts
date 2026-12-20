@@ -11,6 +11,7 @@ export const colors = {
   brass: "#9C7428",
   brassSoft: "#F4ECDC",
   camwood: "#8C3A2B",
+  danger: "#B0473A",
   white: "#FFFFFF",
 };
 

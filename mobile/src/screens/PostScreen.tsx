@@ -45,8 +45,17 @@ export function PostScreen({ id }: { id: string }) {
 
   if (!post) return <ActivityIndicator style={{ marginTop: 40 }} />;
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.cotton }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 16 }}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.cotton }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={90}
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
+      >
         <PostCard post={post} onChange={setPost} />
         <Text style={s.section}>{comments.length ? "Commentaires" : "Aucun commentaire pour l'instant"}</Text>
         {comments.map((c) => (
@@ -65,14 +74,15 @@ export function PostScreen({ id }: { id: string }) {
         ))}
       </ScrollView>
       <View
-        style={{ flexDirection: "row", gap: 8, alignItems: "center", paddingHorizontal: 12, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16) + 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.white }}
+        style={{ flexDirection: "row", gap: 8, alignItems: "center", paddingHorizontal: 12, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 10), borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.white }}
       >
         <TextInput
           value={text}
           onChangeText={setText}
           placeholder="Votre commentaire"
           placeholderTextColor={colors.muted}
-          style={[s.input, { flex: 1, paddingVertical: 10, marginBottom: 0 }]}
+          multiline
+          style={[s.input, { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 10, marginBottom: 0 }]}
         />
         <Pressable
           onPress={publish}

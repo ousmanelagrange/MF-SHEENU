@@ -43,7 +43,7 @@ export function AuditScreen() {
       <FlatList
         data={items}
         keyExtractor={(r) => r.id}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 140 }}
         renderItem={({ item: r }) => {
           const data = (r.after ?? r.before ?? {}) as Record<string, unknown>;
           const name = [data.first_name, data.last_name].filter(Boolean).join(" ");

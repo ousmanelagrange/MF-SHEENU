@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 import { api } from "../api";
-import { Button, Field, s } from "../components/ui";
+import { Button, Field, FormScreen, s } from "../components/ui";
 import { submitOrPropose, tellProposal } from "../proposals";
 import { colors, fonts } from "../theme";
 import type { PersonDetail, PersonOut, Sex } from "../types";
@@ -111,7 +111,7 @@ export function PersonFormScreen({
   if (loading) return <ActivityIndicator style={{ marginTop: 40 }} />;
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <FormScreen>
       <Text style={s.h1}>{params.id ? "Modifier la fiche" : "Nouvelle personne"}</Text>
       <Text style={[s.lead, { marginTop: 6, marginBottom: 16 }]}>
         {params.id
@@ -148,6 +148,6 @@ export function PersonFormScreen({
       </Pressable>
       {busy && <ActivityIndicator style={{ marginVertical: 10 }} />}
       <Button title={busy ? "Enregistrement…" : params.id ? "Enregistrer" : "Créer la fiche"} onPress={submit} disabled={busy || !firstName.trim()} />
-    </ScrollView>
+    </FormScreen>
   );
 }

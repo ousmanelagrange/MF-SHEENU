@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 import { api } from "../api";
 import { PersonPicker } from "../components/PersonPicker";
-import { Button, Field, s } from "../components/ui";
+import { Button, Field, FormScreen, s } from "../components/ui";
 import { submitOrPropose, tellProposal } from "../proposals";
 import { colors, fonts } from "../theme";
 import type { PersonDetail } from "../types";
@@ -62,7 +62,7 @@ export function AddRelativeScreen({ id, onDone, onCreate }: { id: string; onDone
   if (!p) return <ActivityIndicator style={{ marginTop: 40 }} />;
 
   return (
-    <ScrollView style={{ backgroundColor: colors.cotton }} contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+    <FormScreen>
       <Text style={s.h1}>Ajouter un proche à {p.first_name}</Text>
       <Text style={[s.lead, { marginTop: 6, marginBottom: 16 }]}>Créez une nouvelle fiche, ou reliez une personne déjà dans l'arbre.</Text>
       <Button title="Créer une nouvelle fiche" onPress={() => onCreate(kind)} />
@@ -101,6 +101,6 @@ export function AddRelativeScreen({ id, onDone, onCreate }: { id: string; onDone
       )}
       <View style={{ height: 12 }} />
       <Button title={busy ? "Envoi en cours…" : "Relier cette personne"} onPress={link} disabled={busy || !other} />
-    </ScrollView>
+    </FormScreen>
   );
 }

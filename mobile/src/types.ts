@@ -250,10 +250,12 @@ export interface Totals {
   exempt: number;
 }
 
+export type ContributionKind = "mourning" | "wedding" | "birth" | "project" | "annual" | "fund" | "regular" | "other";
+
 export interface ContributionEvent {
   id: string;
   title: string;
-  kind: "mourning" | "wedding" | "birth" | "project" | "annual" | "other";
+  kind: ContributionKind;
   description: string | null;
   currency: string;
   deadline: string | null;

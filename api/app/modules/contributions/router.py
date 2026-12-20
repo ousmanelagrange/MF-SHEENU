@@ -22,6 +22,7 @@ from app.models import (
     ContributionPayment,
     ContributionScale,
     EventStatus,
+    FundExpense,
     PaymentStatus,
     User,
 )
@@ -33,6 +34,9 @@ from app.modules.contributions.schemas import (
     EventIn,
     EventOut,
     EventUpdate,
+    FundExpenseIn,
+    FundExpenseOut,
+    HonorRow,
     PaymentIn,
     PaymentOut,
     PersonContribution,
@@ -117,6 +121,18 @@ def create_event(body: EventIn, ctx: Ctx) -> EventOut:
         scale = ctx.db.get(ContributionScale, body.scale_id)
         if scale is None or scale.family_id != ctx.family.id:
             raise not_found("Barème")
+    if body.kind == "regular" and (
+        not body.amount_per_person
+        or not body.period_kind
+        or not body.period_start
+        or not body.period_end
+    ):
+        raise bad_request(
+            "missing_period",
+            "Cotisation régulière: montant, périodicité et dates début/fin requis.",
+        )
+    if body.kind == "fund" and not body.amount_per_person:
+        raise bad_request("missing_amount", "Caisse/Fonds: montant fixe par membre requis.")
     event = ContributionEvent(
         family_id=ctx.family.id,
         created_by=ctx.user.id,
@@ -134,7 +150,15 @@ def create_event(body: EventIn, ctx: Ctx) -> EventOut:
             )
             for pid, amount in dues.items()
         )
-    audit.record(ctx, "create", "contribution_event", event.id, after={"title": event.title})
+    elif event.kind in ("fund", "regular"):
+        service.recompute_event_dues(ctx, event)
+    audit.record(
+        ctx,
+        "create",
+        "contribution_event",
+        event.id,
+        after={"title": event.title, "kind": event.kind},
+    )
     ctx.db.commit()
     return event_out(ctx, event)
 
@@ -151,6 +175,8 @@ def update_event(event_id: UUID, body: EventUpdate, ctx: Ctx) -> EventOut:
     service.require_open(event)
     for key, value in body.model_dump(exclude_unset=True).items():
         setattr(event, key, value)
+    if event.kind in ("fund", "regular"):
+        service.recompute_event_dues(ctx, event)
     ctx.db.commit()
     return event_out(ctx, event)
 
@@ -168,6 +194,102 @@ def close_event(event_id: UUID, ctx: Ctx) -> EventOut:
     event.status = EventStatus.CLOSED
     event.closed_at = datetime.now(UTC)
     audit.record(ctx, "close", "contribution_event", event.id, after={"title": event.title})
+    ctx.db.commit()
+    return event_out(ctx, event)
+
+
+# ---------- Fonds / dépenses / tableau d'honneur / transfert ----------
+
+
+@router.get("/events/{event_id}/expenses", response_model=list[FundExpenseOut])
+def list_expenses(event_id: UUID, ctx: Ctx) -> list[FundExpense]:
+    service.get_event(ctx, event_id)
+    return list(
+        ctx.db.scalars(
+            select(FundExpense)
+            .where(FundExpense.event_id == event_id)
+            .order_by(FundExpense.spent_at.desc(), FundExpense.created_at.desc())
+        )
+    )
+
+
+@router.post("/events/{event_id}/expenses", response_model=FundExpenseOut, status_code=201)
+def add_expense(event_id: UUID, body: FundExpenseIn, ctx: Ctx) -> FundExpense:
+    service.require_manager(ctx)
+    event = service.get_event(ctx, event_id)
+    service.require_open(event)
+    if event.kind != "fund":
+        raise bad_request("not_fund", "Les sorties ne s'appliquent qu'à une caisse/fonds.")
+    expense = FundExpense(
+        family_id=ctx.family.id,
+        event_id=event.id,
+        recorded_by=ctx.user.id,
+        spent_at=body.spent_at or date.today(),
+        amount=body.amount,
+        reason=body.reason,
+    )
+    ctx.db.add(expense)
+    ctx.db.flush()
+    service.recompute_event_dues(ctx, event)
+    audit.record(ctx, "create", "fund_expense", expense.id, after=audit.snapshot(expense))
+    ctx.db.commit()
+    ctx.db.refresh(expense)
+    return expense
+
+
+@router.get("/events/{event_id}/honor", response_model=list[HonorRow])
+def honor_roll(event_id: UUID, ctx: Ctx) -> list[HonorRow]:
+    event = service.get_event(ctx, event_id)
+    graph = load_graph(ctx)
+    rows = [
+        r
+        for r in service.event_rows(ctx, event)
+        if r.person_id in graph.persons and r.paid > 0 and r.status != "exempt"
+    ]
+    rows.sort(key=lambda r: (-r.paid, graph.display_name(r.person_id)))
+    limit = event.honor_count or 3
+    return [
+        HonorRow(person=graph.summary(r.person_id), amount=r.paid, rank=i)
+        for i, r in enumerate(rows[:limit], start=1)
+    ]
+
+
+@router.post("/events/{event_id}/transfer", response_model=EventOut)
+def mark_transfer(event_id: UUID, body: EventUpdate, ctx: Ctx) -> EventOut:
+    service.require_manager(ctx)
+    event = service.get_event(ctx, event_id)
+    data = body.model_dump(
+        include={
+            "beneficiary_person_id",
+            "transfer_status",
+            "transfer_amount",
+            "transfer_note",
+            "transferred_at",
+        },
+        exclude_unset=True,
+    )
+    for key, value in data.items():
+        setattr(event, key, value)
+    if event.transfer_status == "transferred" and event.transferred_at is None:
+        event.transferred_at = datetime.now(UTC)
+    audit.record(
+        ctx,
+        "update",
+        "contribution_event",
+        event.id,
+        after={"transfer_status": event.transfer_status, "transfer_amount": event.transfer_amount},
+    )
+    ctx.db.commit()
+    return event_out(ctx, event)
+
+
+@router.post("/events/{event_id}/transfer-proof", response_model=EventOut)
+async def upload_transfer_proof(event_id: UUID, ctx: Ctx, file: UploadFile = File(...)) -> EventOut:
+    service.require_manager(ctx)
+    event = service.get_event(ctx, event_id)
+    event.transfer_proof_url = storage.save_photo(ctx.family.id, await file.read())
+    if event.transfer_status == "none":
+        event.transfer_status = "pending"
     ctx.db.commit()
     return event_out(ctx, event)
 
