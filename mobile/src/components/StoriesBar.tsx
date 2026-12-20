@@ -84,7 +84,8 @@ export function StoriesBar() {
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, gap: 14 }}
+          style={{ height: 92 }}
+          contentContainerStyle={{ paddingHorizontal: 16, gap: 14, alignItems: "center" }}
           ListHeaderComponent={
             <Pressable onPress={() => setCreating(true)} style={{ width: 66, alignItems: "center", gap: 5 }}>
               <View style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 2, borderColor: colors.indigo700, padding: 3 }}>

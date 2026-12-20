@@ -91,9 +91,7 @@ export function FeedScreen({
   };
 
   const header = (
-    <View>
-      <StoriesBar />
-      <View style={{ backgroundColor: colors.white, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 8, borderBottomColor: colors.cotton }}>
+    <View style={{ backgroundColor: colors.white, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 8, borderBottomColor: colors.cotton }}>
         <Pressable onPress={() => onCompose("post")} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.indigo100, alignItems: "center", justifyContent: "center" }}>
             <Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo700 }}>+</Text>
@@ -110,12 +108,12 @@ export function FeedScreen({
             <Text>📊</Text><Text style={{ fontFamily: fonts.uiMedium, color: colors.muted }}>Sondage</Text>
           </Pressable>
         </View>
-      </View>
     </View>
   );
 
   return (
     <View style={s.screen}>
+      <StoriesBar />
       {loading ? (
         <Loader />
       ) : (
