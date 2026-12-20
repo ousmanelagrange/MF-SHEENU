@@ -1,9 +1,11 @@
 // Fil de la famille : stories, zone de rédaction, publications (annonces épinglées d'abord),
 // et dans la colonne de droite les anniversaires à venir.
 
-import { Button, Segmented, Spin } from "antd";
+import { PictureOutlined, VideoCameraOutlined } from "@ant-design/icons";
+import { Button, Drawer, Segmented, Spin } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { PageHead } from "../../components/AppShell";
+import { Avatar } from "../../components/Person";
 import { api } from "../../lib/api";
 import { useFamily } from "../../lib/family";
 import type { PersonSummary, Post } from "../../types";
@@ -13,6 +15,7 @@ import { PostCard } from "./components/PostCard";
 import { StoriesBar } from "./components/StoriesBar";
 
 type Page = { items: Post[]; next_before: string | null };
+type Kind = Post["kind"];
 
 export function FeedPage() {
   const { family } = useFamily();
@@ -20,6 +23,7 @@ export function FeedPage() {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [kind, setKind] = useState<string>("all");
+  const [composeKind, setComposeKind] = useState<Kind | null>(null);
 
   const load = useCallback(
     async (before?: string) => {
@@ -45,7 +49,25 @@ export function FeedPage() {
       <div className="feed-main">
         <PageHead title="Fil de la famille" />
         <StoriesBar me={me} />
-        <Composer me={me} onPosted={(p) => setPosts((list) => [p, ...(list ?? [])])} />
+        <div className="composer-prompt">
+          {me && <Avatar person={me} size={40} />}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <button type="button" className="composer-prompt__input" onClick={() => setComposeKind("post")}>
+              Quoi de neuf dans la famille ?
+            </button>
+            <div className="composer-prompt__actions">
+              <button type="button" onClick={() => setComposeKind("post")}>
+                <PictureOutlined /> Photo
+              </button>
+              <button type="button" onClick={() => setComposeKind("post")}>
+                <VideoCameraOutlined /> Vidéo
+              </button>
+              <button type="button" onClick={() => setComposeKind("poll")}>
+                📊 Sondage
+              </button>
+            </div>
+          </div>
+        </div>
         <Segmented
           value={kind}
           onChange={(v) => setKind(String(v))}
@@ -75,6 +97,22 @@ export function FeedPage() {
       <aside className="feed-side">
         <Birthdays />
       </aside>
+      <Drawer
+        open={composeKind !== null}
+        onClose={() => setComposeKind(null)}
+        title="Créer une publication"
+        width={560}
+        destroyOnHidden
+      >
+        {composeKind && (
+          <Composer
+            me={me}
+            initialKind={composeKind}
+            onCancel={() => setComposeKind(null)}
+            onPosted={(p) => setPosts((list) => [p, ...(list ?? [])])}
+          />
+        )}
+      </Drawer>
     </div>
   );
 }

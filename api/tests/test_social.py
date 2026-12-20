@@ -31,6 +31,30 @@ def test_post_comment_react(client, api):
     assert ali.post("/posts", {"text": "  "}).json()["detail"]["code"] == "validation_error"
 
 
+def test_comment_replies_and_media_edit(client, api):
+    ids, ali = setup(client, api)
+    post = ali.post("/posts", {"text": "Photo de famille"}).json()
+    upload = ali.post("/uploads/image", files={"file": ("a.png", png_bytes(), "image/png")})
+    assert upload.status_code == 201
+    media_url = upload.json()["url"]
+    updated = ali.patch(f"/posts/{post['id']}", {"media": [media_url]}).json()
+    assert updated["media"][0].startswith(media_url) and updated["edited_at"]
+    parent = ali.post(f"/posts/{post['id']}/comments", {"text": "La photo est belle"}).json()
+    reply = api.post(
+        f"/posts/{post['id']}/comments", {"text": "Merci !", "parent_id": parent["id"]}
+    ).json()
+    assert reply["parent_id"] == parent["id"]
+    comments = ali.get(f"/posts/{post['id']}/comments").json()
+    assert [c["parent_id"] for c in comments] == [None, parent["id"]]
+    other = api.post("/posts", {"text": "Autre publication"}).json()
+    assert (
+        ali.post(
+            f"/posts/{other['id']}/comments", {"text": "Hors sujet", "parent_id": parent["id"]}
+        ).status_code
+        == 404
+    )
+
+
 def test_announcements_are_pinned_and_reserved(client, api):
     ids, ali = setup(client, api)
     assert ali.post("/posts", {"kind": "announcement", "text": "AG"}).status_code == 403

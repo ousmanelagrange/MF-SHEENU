@@ -25,6 +25,7 @@ class PostIn(BaseModel):
 
 class PostUpdate(BaseModel):
     text: str | None = Field(default=None, max_length=5000)
+    media: list[str] | None = Field(default=None, max_length=10)
     pinned: bool | None = None  # modération
     hidden: bool | None = None  # modération
 
@@ -70,10 +71,12 @@ class FeedPage(BaseModel):
 
 class CommentIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
+    parent_id: UUID | None = None
 
 
 class CommentOut(BaseModel):
     id: UUID
+    parent_id: UUID | None
     author: Author
     text: str
     created_at: datetime

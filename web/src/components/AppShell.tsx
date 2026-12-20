@@ -132,6 +132,11 @@ export function AppShell() {
           <span style={{ flex: 1 }} />
           <NotificationsBell tone="light" />
         </div>
+        {pathname !== "/" && pathname !== "/fil" && (
+          <button type="button" className="back-link" onClick={() => navigate(-1)}>
+            ← Retour
+          </button>
+        )}
         <Outlet />
       </div>
     </div>

@@ -33,11 +33,13 @@ export interface Post {
 
 export interface CommentItem {
   id: string;
+  parent_id: string | null;
   author: Author;
   text: string;
   created_at: string;
   can_delete: boolean;
   pending?: boolean;
+  replies?: CommentItem[];
 }
 
 /** Auteur affiché sur un élément créé hors connexion, avant sa synchronisation. */
@@ -45,7 +47,13 @@ export const ME: Author = { user_id: "moi", name: "Vous", person: null };
 
 export interface StoryGroup {
   author: Author;
-  stories: { id: string; media_url: string; caption: string | null; created_at: string }[];
+  stories: {
+    id: string;
+    media_url: string;
+    caption: string | null;
+    created_at: string;
+    expires_at?: string;
+  }[];
 }
 
 export const LIFE_EVENTS: Record<string, string> = {

@@ -1,5 +1,4 @@
 // @ts-ignore - expo-video présent dans le projet (SDK 58)
-// eslint-disable-next-line import/no-unresolved
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect } from "react";
 import { View } from "react-native";
@@ -25,7 +24,7 @@ export function VideoPlayer({ uri, height = 220 }: { uri: string; height?: numbe
         style={{ width: "100%", height }}
         nativeControls
         contentFit="contain"
-        allowsFullscreen
+        fullscreenOptions={{ enable: true }}
         allowsPictureInPicture
       />
     </View>

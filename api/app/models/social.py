@@ -66,10 +66,14 @@ class PollVote(Base):
 
 class Comment(Base):
     __tablename__ = "comment"
+    __table_args__ = (Index("ix_comment_post_parent", "post_id", "parent_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     family_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("family.id", ondelete="CASCADE"))
     post_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("post.id", ondelete="CASCADE"))
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("comment.id", ondelete="CASCADE")
+    )
     author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"))
     text: Mapped[str] = mapped_column(Text)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False)

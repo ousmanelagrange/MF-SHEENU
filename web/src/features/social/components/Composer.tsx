@@ -1,22 +1,32 @@
-// Zone de rédaction du fil : texte, photos, personnes identifiées ; selon le type,
-// annonce de vie ou sondage. Le bureau et le secrétaire publient aussi des annonces officielles.
-
-import { CloseOutlined, PictureOutlined, UserAddOutlined } from "@ant-design/icons";
-import { App, Button, Input, Segmented, Select, Tag, Upload } from "antd";
-import { useState } from "react";
+import { CloseOutlined, PictureOutlined, UserAddOutlined, VideoCameraOutlined } from "@ant-design/icons";
+import { App, Button, Segmented, Select, Tag, Upload } from "antd";
+import { useEffect, useState } from "react";
 import { Avatar, PersonPicker } from "../../../components/Person";
 import { api } from "../../../lib/api";
 import { useFamily } from "../../../lib/family";
 import type { PersonSummary, Post } from "../../../types";
-import { LIFE_EVENTS, uploadImage } from "../format";
+import { LIFE_EVENTS, isVideo, uploadImage, uploadMedia } from "../format";
+import { RichTextEditor, sanitizeRichText } from "./RichTextEditor";
 
 type Kind = Post["kind"];
 
-export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted: (p: Post) => void }) {
+const asText = (html: string) => sanitizeRichText(html).replace(/<[^>]*>/g, " ").trim();
+
+export function Composer({
+  me,
+  initialKind = "post",
+  onPosted,
+  onCancel,
+}: {
+  me: PersonSummary | null;
+  initialKind?: Kind;
+  onPosted: (p: Post) => void;
+  onCancel?: () => void;
+}) {
   const { message } = App.useApp();
   const { family } = useFamily();
   const canAnnounce = family?.role === "admin" || family?.role === "secretary";
-  const [kind, setKind] = useState<Kind>("post");
+  const [kind, setKind] = useState<Kind>(initialKind);
   const [text, setText] = useState("");
   const [media, setMedia] = useState<string[]>([]);
   const [persons, setPersons] = useState<PersonSummary[]>([]);
@@ -25,8 +35,10 @@ export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted:
   const [options, setOptions] = useState<string[]>(["", ""]);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => setKind(initialKind), [initialKind]);
+
   const reset = () => {
-    setKind("post");
+    setKind(initialKind);
     setText("");
     setMedia([]);
     setPersons([]);
@@ -41,7 +53,7 @@ export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted:
         method: "POST",
         body: {
           kind,
-          text,
+          text: sanitizeRichText(text),
           media,
           person_ids: persons.map((p) => p.id),
           life_event: kind === "life_event" ? lifeEvent : null,
@@ -50,6 +62,7 @@ export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted:
       });
       onPosted(post);
       reset();
+      onCancel?.();
     } catch (e) {
       message.error((e as Error).message);
     } finally {
@@ -57,9 +70,9 @@ export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted:
     }
   };
 
-  const addPhoto = async (file: File) => {
+  const addMedia = async (file: File, video: boolean) => {
     try {
-      const url = await uploadImage(file);
+      const url = video ? await uploadMedia(file) : await uploadImage(file);
       setMedia((m) => [...m, url]);
     } catch (e) {
       message.error((e as Error).message);
@@ -68,7 +81,7 @@ export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted:
   };
 
   return (
-    <div className="composer">
+    <div className="composer composer--detail">
       <div style={{ display: "flex", gap: 12 }}>
         {me && <Avatar person={me} size={40} />}
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -92,9 +105,9 @@ export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted:
               options={Object.entries(LIFE_EVENTS).map(([value, label]) => ({ value, label }))}
             />
           )}
-          <Input.TextArea
+          <RichTextEditor
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={setText}
             placeholder={
               kind === "poll"
                 ? "Votre question"
@@ -102,15 +115,13 @@ export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted:
                   ? "Annonce du bureau à toute la famille"
                   : "Une nouvelle à partager avec la famille ?"
             }
-            autoSize={{ minRows: 2, maxRows: 10 }}
-            variant="borderless"
-            style={{ padding: 0, fontSize: 16 }}
           />
           {kind === "poll" && (
-            <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+            <div style={{ display: "grid", gap: 6, marginTop: 12 }}>
               {options.map((o, i) => (
-                <Input
+                <input
                   key={i}
+                  className="poll-input"
                   value={o}
                   placeholder={`Choix ${i + 1}`}
                   onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))}
@@ -127,8 +138,8 @@ export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted:
             <div className="composer__media">
               {media.map((url) => (
                 <span key={url}>
-                  <img src={url} alt="" />
-                  <button aria-label="Retirer la photo" onClick={() => setMedia(media.filter((m) => m !== url))}>
+                  {isVideo(url) ? <video src={url} controls muted /> : <img src={url} alt="" />}
+                  <button aria-label="Retirer le média" onClick={() => setMedia(media.filter((m) => m !== url))}>
                     <CloseOutlined />
                   </button>
                 </span>
@@ -151,9 +162,14 @@ export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted:
             </div>
           )}
           <div className="composer__bar">
-            <Upload accept="image/*" showUploadList={false} beforeUpload={addPhoto} multiple>
+            <Upload accept="image/*" showUploadList={false} beforeUpload={(f) => addMedia(f, false)} multiple>
               <Button type="text" icon={<PictureOutlined />}>
                 Photo
+              </Button>
+            </Upload>
+            <Upload accept="video/*" showUploadList={false} beforeUpload={(f) => addMedia(f, true)} multiple>
+              <Button type="text" icon={<VideoCameraOutlined />}>
+                Vidéo
               </Button>
             </Upload>
             {!tagging && kind !== "life_event" && (
@@ -162,7 +178,12 @@ export function Composer({ me, onPosted }: { me: PersonSummary | null; onPosted:
               </Button>
             )}
             <div style={{ flex: 1 }} />
-            <Button type="primary" loading={busy} disabled={!text.trim() && media.length === 0} onClick={publish}>
+            {onCancel && (
+              <Button onClick={onCancel} disabled={busy}>
+                Annuler
+              </Button>
+            )}
+            <Button type="primary" loading={busy} disabled={!asText(text) && media.length === 0} onClick={publish}>
               Publier
             </Button>
           </div>

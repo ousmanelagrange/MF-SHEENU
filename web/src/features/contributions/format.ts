@@ -14,6 +14,9 @@ export const KIND_LABELS: Record<ContributionEvent["kind"], string> = {
   mourning: "Deuil",
   wedding: "Mariage",
   birth: "Naissance",
+  sickness: "Maladie",
+  congress: "Congrès",
+  meeting: "Réunion / Gouon",
   project: "Projet",
   annual: "Cotisation annuelle",
   fund: "Caisse / Fonds",
@@ -47,6 +50,13 @@ export const PAYMENT_STATUS: Record<Payment["status"], { label: string; color: s
   validated: { label: "Validé", color: "green" },
   rejected: { label: "Refusé", color: "red" },
 };
+
+export const TRANSFER_LABELS: Record<ContributionEvent["transfer_status"], string> = {
+  none: "Non transféré",
+  pending: "Transfert en cours",
+  transferred: "Transféré",
+};
+
 
 /** Part collectée, par rapport à l'objectif s'il existe, sinon au total attendu. */
 export function progress(event: ContributionEvent) {

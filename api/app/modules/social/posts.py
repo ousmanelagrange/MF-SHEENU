@@ -110,13 +110,17 @@ def get_post(post_id: UUID, ctx: Ctx) -> PostOut:
 
 @router.patch("/posts/{post_id}", response_model=PostOut)
 def update_post(post_id: UUID, body: PostUpdate, ctx: Ctx) -> PostOut:
-    """L'auteur corrige son texte ; la modération épingle ou masque."""
+    """L'auteur corrige son texte et ses médias ; la modération épingle ou masque."""
     post = service.get_post(ctx, post_id)
     data = body.model_dump(exclude_unset=True)
-    if "text" in data:
+    if "text" in data or "media" in data:
         if post.author_id != ctx.user.id:
-            raise forbidden("Seul l'auteur peut modifier le texte.")
-        post.text = data["text"].strip()
+            raise forbidden("Seul l'auteur peut modifier la publication.")
+    if "text" in data:
+        post.text = (data["text"] or "").strip()
+    if "media" in data:
+        post.media = [own_media(ctx.family.id, url) for url in data["media"] or []]
+    if "text" in data or "media" in data:
         post.edited_at = datetime.now(UTC)
     if ("pinned" in data or "hidden" in data) and not service.can_moderate(ctx):
         raise forbidden("Réservé à la modération.")
@@ -203,6 +207,7 @@ def list_comments(post_id: UUID, ctx: Ctx) -> list[CommentOut]:
     return [
         CommentOut(
             id=c.id,
+            parent_id=c.parent_id,
             author=people[c.author_id],
             text=c.text,
             created_at=c.created_at,
@@ -215,13 +220,25 @@ def list_comments(post_id: UUID, ctx: Ctx) -> list[CommentOut]:
 @router.post("/posts/{post_id}/comments", response_model=CommentOut, status_code=201)
 def add_comment(post_id: UUID, body: CommentIn, ctx: Ctx) -> CommentOut:
     post = service.get_post(ctx, post_id)
+    parent = None
+    if body.parent_id is not None:
+        parent = ctx.db.get(Comment, body.parent_id)
+        if parent is None or parent.family_id != ctx.family.id or parent.post_id != post_id:
+            raise not_found("Commentaire")
     comment = Comment(
-        family_id=ctx.family.id, post_id=post_id, author_id=ctx.user.id, text=body.text.strip()
+        family_id=ctx.family.id,
+        post_id=post_id,
+        parent_id=body.parent_id,
+        author_id=ctx.user.id,
+        text=body.text.strip(),
     )
     ctx.db.add(comment)
+    recipients = [post.author_id]
+    if parent is not None and parent.author_id not in recipients:
+        recipients.append(parent.author_id)
     notify(
         ctx,
-        [post.author_id],
+        recipients,
         "comment",
         f"{ctx.user.full_name} a commenté votre publication",
         link="/fil",
@@ -231,6 +248,7 @@ def add_comment(post_id: UUID, body: CommentIn, ctx: Ctx) -> CommentOut:
     author = service.authors(ctx, load_graph(ctx), {ctx.user.id})[ctx.user.id]
     return CommentOut(
         id=comment.id,
+        parent_id=comment.parent_id,
         author=author,
         text=comment.text,
         created_at=comment.created_at,

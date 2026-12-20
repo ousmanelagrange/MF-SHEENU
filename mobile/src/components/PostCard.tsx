@@ -1,10 +1,10 @@
-// Une publication du fil : auteur, texte, médias, sondage, réactions et accès aux commentaires.
-
+import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { isQueued, send } from "../sync";
 import { ago, kindLabel, REACTIONS, toggleReaction, type Author, type Post } from "../social";
 import { colors, fonts } from "../theme";
 import { Avatar } from "./ui";
+import { RichText } from "./RichText";
 import { VideoPlayer } from "./VideoPlayer";
 
 export function AuthorAvatar({ author, size = 40 }: { author: Author; size?: number }) {
@@ -34,22 +34,57 @@ function isVideo(url: string) {
   return /\.(mp4|mov|m4v|webm|3gp)(\?|$)/i.test(url);
 }
 
+function Thumb({ uri, height = 140, onPress }: { uri: string; height?: number; onPress?: () => void }) {
+  const body = isVideo(uri) ? (
+    <VideoPlayer uri={uri} height={height} />
+  ) : (
+    <Image source={{ uri }} style={{ width: "100%", height, backgroundColor: colors.indigo50 }} resizeMode="cover" />
+  );
+  return onPress ? <Pressable onPress={onPress}>{body}</Pressable> : body;
+}
+
 export function PostCard({
   post,
   onChange,
   onOpen,
   onEdit,
   onDelete,
+  onPin,
+  onHide,
+  onComment,
+  detail = false,
 }: {
   post: Post;
   onChange: (p: Post) => void;
   onOpen?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  onPin?: (pinned: boolean) => void;
+  onHide?: (hidden: boolean) => void;
+  onComment?: () => void;
+  detail?: boolean;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirm, setConfirm] = useState<string | null>(null);
   const label = kindLabel(post);
   const announcement = post.kind === "announcement";
   const totalVotes = post.poll?.reduce((n, o) => n + o.votes, 0) ?? 0;
+
+  const actions = [
+    ...(onEdit && post.can_edit ? [{ key: "edit", label: "Modifier" }] : []),
+    ...(onDelete && (post.can_moderate || post.can_edit) ? [{ key: "delete", label: "Supprimer" }] : []),
+    ...(onPin && post.can_moderate ? [{ key: "pin", label: post.pinned ? "Désépingler" : "Épingler" }] : []),
+    ...(onHide && post.can_moderate ? [{ key: "hide", label: post.hidden ? "Rendre visible" : "Masquer" }] : []),
+  ];
+
+  const runAction = (key: string) => {
+    setMenuOpen(false);
+    setConfirm(null);
+    if (key === "edit") onEdit?.();
+    if (key === "delete") onDelete?.();
+    if (key === "pin") onPin?.(!post.pinned);
+    if (key === "hide") onHide?.(!post.hidden);
+  };
 
   const react = async (key: string) => {
     const removing = post.my_reaction === key;
@@ -61,6 +96,7 @@ export function PostCard({
       label: removing ? "Retrait d'une réaction" : "Réaction à une publication",
     }).catch(() => undefined);
   };
+
   const vote = async (optionId: string) => {
     if (post.pending || !post.poll) return;
     const r = await send<Post>(`/posts/${post.id}/vote`, { method: "POST", body: { option_id: optionId }, label: "Vote à un sondage" });
@@ -70,6 +106,52 @@ export function PostCard({
       votes: o.votes + (o.id === optionId ? 1 : 0) - (o.id === post.my_vote ? 1 : 0),
     }));
     onChange({ ...post, poll, my_vote: optionId });
+  };
+
+  const media = () => {
+    if (post.media.length === 0) return null;
+    if (detail) {
+      return (
+        <View style={{ marginTop: 10, gap: 10 }}>
+          {post.media.map((uri, i) => (
+            <View key={`${uri}-${i}`} style={{ borderRadius: 8, overflow: "hidden", borderWidth: 1, borderColor: colors.line }}>
+              <Thumb uri={uri} height={220} />
+              <View style={{ flexDirection: "row", gap: 12, padding: 10, backgroundColor: colors.white }}>
+                <Pressable onPress={() => react("love")}>
+                  <Text style={{ fontFamily: fonts.uiMedium, fontSize: 13, color: colors.indigo700 }}>❤️ Réagir</Text>
+                </Pressable>
+                <Pressable onPress={onComment}>
+                  <Text style={{ fontFamily: fonts.uiMedium, fontSize: 13, color: colors.indigo700 }}>💬 Commenter</Text>
+                </Pressable>
+              </View>
+            </View>
+          ))}
+        </View>
+      );
+    }
+    if (post.media.length === 1) {
+      return (
+        <View style={{ marginTop: 10, borderRadius: 8, overflow: "hidden" }}>
+          <Thumb uri={post.media[0]} height={220} onPress={onOpen} />
+        </View>
+      );
+    }
+    return (
+      <Pressable onPress={onOpen} style={{ marginTop: 10, flexDirection: "row", borderRadius: 8, overflow: "hidden", height: 140, gap: 2 }}>
+        <View style={{ width: "50%" }}>
+          <Thumb uri={post.media[0]} />
+        </View>
+        <View style={{ width: "25%" }}>
+          <Thumb uri={post.media[1]} />
+        </View>
+        <View style={{ width: "25%", backgroundColor: colors.indigo900, alignItems: "center", justifyContent: "center" }}>
+          {post.media[2] ? <Thumb uri={post.media[2]} height={140} /> : null}
+          <View style={{ position: "absolute", alignItems: "center", justifyContent: "center", width: "100%", height: "100%", backgroundColor: "rgba(11,13,22,0.55)" }}>
+            <Text style={{ color: colors.white, fontFamily: fonts.uiSemi, fontSize: 20 }}>+{post.media.length - 2}</Text>
+          </View>
+        </View>
+      </Pressable>
+    );
   };
 
   return (
@@ -89,35 +171,84 @@ export function PostCard({
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: fonts.name, fontSize: 15, color: colors.indigo700 }}>{post.author.name}</Text>
           <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: post.pending ? colors.brass : colors.muted }}>
-            {post.pending ? "En attente d'envoi" : `${label ? `${label}, ` : ""}${ago(post.created_at)}${post.edited_at ? " · modifié" : ""}`}
+            {post.pending
+              ? "En attente d'envoi"
+              : `${label ? `${label}, ` : ""}${ago(post.created_at)}${post.edited_at ? " · modifié" : ""}`}
           </Text>
         </View>
-        {!post.pending && (onEdit || onDelete) && (
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            {onEdit && post.can_edit && (
-              <Pressable onPress={onEdit} hitSlop={8}><Text style={{ fontFamily: fonts.uiSemi, fontSize: 13, color: colors.indigo700 }}>Modifier</Text></Pressable>
-            )}
-            {onDelete && post.can_moderate && (
-              <Pressable onPress={onDelete} hitSlop={8}><Text style={{ fontFamily: fonts.uiSemi, fontSize: 13, color: colors.danger }}>Supprimer</Text></Pressable>
+        {!post.pending && actions.length > 0 && (
+          <View style={{ position: "relative" }}>
+            <Pressable
+              onPress={() => setMenuOpen((v) => !v)}
+              hitSlop={10}
+              style={{ paddingHorizontal: 6, paddingVertical: 4 }}
+            >
+              <Text style={{ fontSize: 20, color: colors.muted, lineHeight: 20 }}>⋯</Text>
+            </Pressable>
+            {menuOpen && (
+              <View
+                style={{
+                  position: "absolute",
+                  right: 0,
+                  top: 30,
+                  zIndex: 20,
+                  width: 210,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  backgroundColor: colors.white,
+                  paddingVertical: 4,
+                  shadowColor: "#000",
+                  shadowOpacity: 0.16,
+                  shadowRadius: 8,
+                  elevation: 8,
+                }}
+              >
+                {actions.map((action) => (
+                  <Pressable
+                    key={action.key}
+                    onPress={() => setConfirm(action.key)}
+                    style={{ paddingHorizontal: 12, paddingVertical: 9 }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: fonts.uiMedium,
+                        fontSize: 14,
+                        color: action.key === "delete" ? colors.danger : colors.indigo900,
+                      }}
+                    >
+                      {action.label}
+                    </Text>
+                  </Pressable>
+                ))}
+                {confirm && (
+                  <View style={{ borderTopWidth: 1, borderTopColor: colors.line, padding: 10, gap: 8 }}>
+                    <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: colors.muted }}>
+                      Confirmer « {actions.find((a) => a.key === confirm)?.label} » ?
+                    </Text>
+                    <View style={{ flexDirection: "row", gap: 12 }}>
+                      <Pressable onPress={() => setConfirm(null)}>
+                        <Text style={{ fontFamily: fonts.uiSemi, color: colors.muted }}>Non</Text>
+                      </Pressable>
+                      <Pressable onPress={() => runAction(confirm)}>
+                        <Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo700 }}>Oui</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+              </View>
             )}
           </View>
         )}
       </View>
 
       {!!post.text && (
-        <Text style={{ fontFamily: fonts.ui, fontSize: 15.5, lineHeight: 22, color: colors.indigo900, marginTop: 10 }}>{post.text}</Text>
+        <RichText
+          text={post.text}
+          style={{ fontFamily: fonts.ui, fontSize: 15.5, lineHeight: 22, color: colors.indigo900, marginTop: 10 }}
+        />
       )}
-      {post.media.length > 0 && (
-        <View style={{ marginTop: 10, gap: 8 }}>
-          {post.media.map((m, i) =>
-            isVideo(m) ? (
-              <VideoPlayer key={`${m}-${i}`} uri={m} />
-            ) : (
-              <Image key={`${m}-${i}`} source={{ uri: m }} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 8, backgroundColor: colors.indigo50 }} />
-            ),
-          )}
-        </View>
-      )}
+      {media()}
 
       {post.poll && (
         <View style={{ marginTop: 10, gap: 6 }}>
@@ -158,7 +289,7 @@ export function PostCard({
           );
         })}
         <View style={{ flex: 1 }} />
-        {onOpen && !post.pending && (
+        {onOpen && !post.pending && !detail && (
           <Pressable onPress={onOpen} hitSlop={8}>
             <Text style={{ fontFamily: fonts.uiMedium, fontSize: 14, color: colors.indigo700 }}>
               {post.comments_count ? `${post.comments_count} commentaire${post.comments_count > 1 ? "s" : ""}` : "Commenter"}

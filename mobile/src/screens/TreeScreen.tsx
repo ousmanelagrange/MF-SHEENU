@@ -24,6 +24,7 @@ export function TreeScreen({ onOpen, focusId: initialFocusId }: { onOpen: (id: s
   const [focusId, setFocusId] = useState<string | undefined>(initialFocusId);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<PersonSummary[]>([]);
+  const [controlsOpen, setControlsOpen] = useState(false);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const { width: screenWidth } = useWindowDimensions();
 
@@ -80,44 +81,56 @@ export function TreeScreen({ onOpen, focusId: initialFocusId }: { onOpen: (id: s
   const focus = data.persons.find((p) => p.id === focusId);
   return (
     <View style={{ flex: 1, backgroundColor: "#F6F7FA" }}>
-      <View style={{ paddingHorizontal: 12, paddingTop: 12, gap: 8 }}>
-        <Text style={s.label}>Centrer sur</Text>
-        <TextInput
-          value={q}
-          onChangeText={setQ}
-          placeholder={focus?.display_name ?? "Rechercher une personne"}
-          placeholderTextColor={colors.muted}
-          style={s.input}
-        />
-        {q.trim().length > 0 && hits.length > 0 && (
-          <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.white, overflow: "hidden" }}>
-            {hits.map((p) => (
-              <Pressable key={p.id} onPress={() => { setFocusId(p.id); setQ(""); setHits([]); }} style={{ paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-                <Text style={{ fontFamily: fonts.ui, color: colors.indigo900 }}>{p.display_name}</Text>
-              </Pressable>
-            ))}
+      {controlsOpen && (
+        <>
+          <View style={{ paddingHorizontal: 12, paddingTop: 12, gap: 8, paddingRight: 62 }}>
+            <Text style={s.label}>Centrer sur</Text>
+            <TextInput
+              value={q}
+              onChangeText={setQ}
+              placeholder={focus?.display_name ?? "Rechercher une personne"}
+              placeholderTextColor={colors.muted}
+              style={s.input}
+            />
+            {q.trim().length > 0 && hits.length > 0 && (
+              <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.white, overflow: "hidden" }}>
+                {hits.map((p) => (
+                  <Pressable key={p.id} onPress={() => { setFocusId(p.id); setQ(""); setHits([]); }} style={{ paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+                    <Text style={{ fontFamily: fonts.ui, color: colors.indigo900 }}>{p.display_name}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {focus && !q.trim() && (
+              <Text style={[s.sub, { marginTop: -2 }]}>Actuel : {focus.display_name}</Text>
+            )}
           </View>
-        )}
-        {focus && !q.trim() && (
-          <Text style={[s.sub, { marginTop: -2 }]}>Actuel : {focus.display_name}</Text>
-        )}
-      </View>
-      <View style={{ flexDirection: "row", gap: 8, padding: 12, alignItems: "center", flexWrap: "wrap" }}>
-        <Toggle
-          value={mode}
-          options={[
-            ["descendants", "Descendance"],
-            ["ancestors", "Ascendance"],
-          ]}
-          onChange={(m) => setMode(m as Mode)}
-        />
-        <Stepper label={`${depth} gén.`} onMinus={() => setDepth(Math.max(1, depth - 1))} onPlus={() => setDepth(Math.min(8, depth + 1))} />
-        <Stepper
-          label={`${Math.round(zoom * 100)} %`}
-          onMinus={() => setZoom(Math.max(0.4, zoom - 0.15))}
-          onPlus={() => setZoom(Math.min(1.6, zoom + 0.15))}
-        />
-      </View>
+          <View style={{ flexDirection: "row", gap: 8, padding: 12, alignItems: "center", flexWrap: "wrap", paddingRight: 62 }}>
+            <Toggle
+              value={mode}
+              options={[
+                ["descendants", "Descendance"],
+                ["ancestors", "Ascendance"],
+              ]}
+              onChange={(m) => setMode(m as Mode)}
+            />
+            <Stepper label={`${depth} gén.`} onMinus={() => setDepth(Math.max(1, depth - 1))} onPlus={() => setDepth(Math.min(8, depth + 1))} />
+            <Stepper
+              label={`${Math.round(zoom * 100)} %`}
+              onMinus={() => setZoom(Math.max(0.4, zoom - 0.15))}
+              onPlus={() => setZoom(Math.min(1.6, zoom + 0.15))}
+            />
+          </View>
+        </>
+      )}
+      <Pressable
+        onPress={() => setControlsOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityLabel={controlsOpen ? "Masquer les contrôles de l'arbre" : "Afficher les contrôles de l'arbre"}
+        style={{ position: "absolute", right: 12, top: 12, zIndex: 3, width: 42, height: 42, borderRadius: 21, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 6, elevation: 4 }}
+      >
+        <Text style={{ fontSize: 18 }}>{controlsOpen ? "✕" : "⚙️"}</Text>
+      </Pressable>
       <ScrollView ref={scroller} horizontal contentContainerStyle={{ minWidth: "100%" }}>
         <ScrollView contentContainerStyle={{ paddingBottom: 140 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <Svg width={width} height={height}>

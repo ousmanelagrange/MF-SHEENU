@@ -96,6 +96,14 @@ type NewEvent = {
   deadline?: Dayjs;
   target_amount?: number;
   description?: string;
+  amount_per_person?: number;
+  min_amount?: number;
+  period_kind?: "weekly" | "monthly" | "quarterly" | "yearly";
+  period_start?: Dayjs;
+  period_end?: Dayjs;
+  honor_title?: string;
+  honor_icon?: string;
+  honor_count?: number;
 };
 
 function CreateEventModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -113,9 +121,14 @@ function CreateEventModal({ open, onClose }: { open: boolean; onClose: () => voi
     try {
       const e = await api<ContributionEvent>("/contributions/events", {
         method: "POST",
-        body: { ...v, deadline: v.deadline?.format("YYYY-MM-DD") },
+        body: {
+          ...v,
+          deadline: v.deadline?.format("YYYY-MM-DD"),
+          period_start: v.period_start?.format("YYYY-MM-DD"),
+          period_end: v.period_end?.format("YYYY-MM-DD"),
+        },
       });
-      message.success("Collecte créée : les montants dus sont calculés.");
+      message.success("Collecte créée.");
       navigate(`/cotisations/${e.id}`);
     } catch (err) {
       message.error((err as Error).message);
@@ -126,28 +139,57 @@ function CreateEventModal({ open, onClose }: { open: boolean; onClose: () => voi
 
   return (
     <Modal open={open} onCancel={onClose} footer={null} title="Nouvelle collecte" destroyOnHidden>
-      <Form layout="vertical" requiredMark={false} onFinish={submit} initialValues={{ kind: "mourning", scale_id: scales[0]?.id }}>
+      <Form layout="vertical" requiredMark={false} onFinish={submit} initialValues={{ kind: "fund", honor_count: 3, honor_title: "Tableau d'honneur", honor_icon: "🏆" }}>
         <Form.Item name="title" label="Intitulé" rules={[{ required: true, min: 2 }]}>
-          <Input placeholder="Deuil de Mama Habiba" />
+          <Input placeholder="Ex. Caisse famille / Maladie de ... / Gouon ..." />
         </Form.Item>
         <div className="form-grid">
           <Form.Item name="kind" label="Type">
             <Select options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))} />
           </Form.Item>
-          <Form.Item name="deadline" label="Échéance">
+          <Form.Item name="deadline" label="Échéance / date">
             <DatePicker style={{ width: "100%" }} format="DD/MM/YYYY" />
           </Form.Item>
         </div>
-        <Form.Item
-          name="scale_id"
-          label="Barème"
-          extra="Le barème du jour est figé pour cette collecte. Sans barème, c'est une collecte libre (dons)."
-        >
-          <Select allowClear placeholder="Collecte libre" options={scales.map((s) => ({ value: s.id, label: s.name }))} />
+        <Form.Item noStyle shouldUpdate={(p,c)=>p.kind!==c.kind}>
+          {({ getFieldValue }) => {
+            const kind = getFieldValue("kind");
+            return kind === "fund" || kind === "regular" ? (
+              <Form.Item name="amount_per_person" label={kind === "fund" ? "Montant fixe par membre (FCFA)" : "Montant par membre et par période (FCFA)"} rules={[{ required: true, message: "Montant requis" }]}>
+                <InputNumber style={{ width: "100%" }} min={0} step={500} />
+              </Form.Item>
+            ) : null;
+          }}
         </Form.Item>
-        <Form.Item name="target_amount" label="Objectif (facultatif)" extra="Pour un projet : montant à réunir.">
+        <Form.Item noStyle shouldUpdate={(p,c)=>p.kind!==c.kind}>
+          {({ getFieldValue }) => getFieldValue("kind") === "regular" ? (
+            <div className="form-grid">
+              <Form.Item name="period_kind" label="Périodicité" rules={[{ required: true }]}>
+                <Select options={[["weekly","Hebdomadaire"],["monthly","Mensuelle"],["quarterly","Trimestrielle"],["yearly","Annuelle"]].map(([value,label])=>({value,label}))} />
+              </Form.Item>
+              <Form.Item name="period_start" label="Début" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} format="DD/MM/YYYY" /></Form.Item>
+              <Form.Item name="period_end" label="Fin" rules={[{ required: true }]}><DatePicker style={{ width: "100%" }} format="DD/MM/YYYY" /></Form.Item>
+            </div>
+          ) : null}
+        </Form.Item>
+        <Form.Item noStyle shouldUpdate={(p,c)=>p.kind!==c.kind}>
+          {({ getFieldValue }) => ["sickness","mourning","congress","meeting","wedding","birth","project","other"].includes(getFieldValue("kind")) ? (
+            <Form.Item name="min_amount" label="Minimum suggéré par personne (facultatif)" extra="Les membres peuvent donner plus.">
+              <InputNumber style={{ width: "100%" }} min={0} step={500} />
+            </Form.Item>
+          ) : null}
+        </Form.Item>
+        <Form.Item name="scale_id" label="Barème (optionnel)" extra="Pour les cas qui suivent un barème officiel. Sinon laissez vide.">
+          <Select allowClear placeholder="Aucun barème" options={scales.map((s) => ({ value: s.id, label: s.name }))} />
+        </Form.Item>
+        <Form.Item name="target_amount" label="Objectif total (facultatif)">
           <InputNumber style={{ width: "100%" }} min={0} step={1000} />
         </Form.Item>
+        <div className="form-grid">
+          <Form.Item name="honor_title" label="Titre tableau d'honneur"><Input placeholder="Tableau d'honneur" /></Form.Item>
+          <Form.Item name="honor_icon" label="Icône"><Input placeholder="🏆" /></Form.Item>
+          <Form.Item name="honor_count" label="Nombre affiché"><InputNumber style={{ width: "100%" }} min={1} max={10} /></Form.Item>
+        </div>
         <Form.Item name="description" label="Description">
           <Input.TextArea autoSize={{ minRows: 2 }} />
         </Form.Item>

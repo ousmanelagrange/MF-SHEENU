@@ -34,3 +34,14 @@ export async function uploadImage(file: File): Promise<string> {
   const r = await api<{ url: string }>("/uploads/image", { method: "POST", form });
   return r.url;
 }
+
+export async function uploadMedia(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("file", file);
+  const r = await api<{ url: string; kind: string }>("/uploads/media", { method: "POST", form });
+  return r.url;
+}
+
+export function isVideo(url: string) {
+  return /\.(mp4|mov|m4v|webm|3gp)(\?|$)/i.test(url);
+}

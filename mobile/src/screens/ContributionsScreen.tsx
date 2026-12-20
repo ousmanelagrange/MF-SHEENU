@@ -93,7 +93,10 @@ export function ContributionsScreen({ onOpen, canManage }: { onOpen: (id: string
                 {([
                   ["fund", "Caisse / Fonds"],
                   ["regular", "Régulière"],
+                  ["sickness", "Maladie"],
                   ["mourning", "Deuil"],
+                  ["congress", "Congrès"],
+                  ["meeting", "Réunion / Gouon"],
                   ["wedding", "Mariage"],
                   ["birth", "Naissance"],
                   ["project", "Projet"],

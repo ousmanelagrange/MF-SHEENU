@@ -189,9 +189,11 @@ export interface Totals {
   partial: number;
   unpaid: number;
   exempt: number;
+  spent: number;
+  balance: number;
 }
 
-export type ContributionKind = "mourning" | "wedding" | "birth" | "project" | "annual" | "fund" | "regular" | "other";
+export type ContributionKind = "mourning" | "wedding" | "birth" | "sickness" | "congress" | "meeting" | "project" | "annual" | "fund" | "regular" | "other";
 
 export interface ContributionEvent {
   id: string;
@@ -202,11 +204,40 @@ export interface ContributionEvent {
   deadline: string | null;
   target_amount: number | null;
   concerned_person_id: string | null;
+  beneficiary_person_id: string | null;
+  amount_per_person: number | null;
+  min_amount: number | null;
+  period_kind: "weekly" | "monthly" | "quarterly" | "yearly" | null;
+  period_start: string | null;
+  period_end: string | null;
+  honor_title: string | null;
+  honor_icon: string | null;
+  honor_count: number;
+  transfer_status: "none" | "pending" | "transferred";
+  transfer_amount: number | null;
+  transfer_note: string | null;
+  transfer_proof_url: string | null;
+  transferred_at: string | null;
   status: "open" | "closed";
   created_at: string;
   closed_at: string | null;
   totals: Totals;
   can_manage: boolean;
+}
+
+export interface FundExpense {
+  id: string;
+  amount: number;
+  reason: string;
+  spent_at: string;
+  recorded_by: string;
+  created_at: string;
+}
+
+export interface HonorRow {
+  person: PersonSummary;
+  amount: number;
+  rank: number;
 }
 
 export interface DueRow {
@@ -280,10 +311,12 @@ export interface Post {
 
 export interface CommentItem {
   id: string;
+  parent_id: string | null;
   author: Author;
   text: string;
   created_at: string;
   can_delete: boolean;
+  replies?: CommentItem[];
 }
 
 export interface StoryGroup {

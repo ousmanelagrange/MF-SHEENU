@@ -1,150 +1,115 @@
-// Le fil de la famille : composer (photo, annonce, sondage) puis la liste des publications.
-
-import { useCallback, useEffect, useState } from "react";
-import { Alert, FlatList, Image, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { useCallback, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import { FlatList, Image, Modal, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { api, uploadImage } from "../api";
+import { api, uploadImage, uploadMedia } from "../api";
 import { PostCard } from "../components/PostCard";
-import { Empty, Loader, Segmented, s } from "../components/ui";
-import { pickImages } from "../pickImages";
-import { isQueued, send } from "../sync";
+import { RichTextEditor } from "../components/RichTextEditor";
+import { StoriesBar } from "../components/StoriesBar";
+import { Empty, Loader, s } from "../components/ui";
+import { VideoPlayer } from "../components/VideoPlayer";
+import { isVideoAsset, pickMedia, type PickedMedia } from "../pickMedia";
 import type { Post } from "../social";
+import { isQueued, send } from "../sync";
 import { colors, fonts } from "../theme";
 
-const KINDS = [
-  { value: "post", label: "Message" },
-  { value: "announcement", label: "Annonce" },
-  { value: "poll", label: "Sondage" },
-];
+const plain = (value: string) => value.replace(/[*_\n]/g, " ").trim();
 
-const EMPTY: Post = {
-  id: "", kind: "post", life_event: null, text: "", media: [], persons: [],
-  author: { user_id: "", name: "", person: null }, on_behalf_of: null, pinned: false, hidden: false,
-  created_at: "", edited_at: null, reactions: {}, my_reaction: null, comments_count: 0,
-  poll: null, my_vote: null, can_edit: false, can_moderate: false,
-};
-
-export function FeedScreen({ onOpenPost }: { onOpenPost: (id: string) => void }) {
+export function FeedScreen({
+  onOpenPost,
+  onCompose,
+}: {
+  onOpenPost: (id: string) => void;
+  onCompose: (kind?: Post["kind"]) => void;
+}) {
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [kind, setKind] = useState("post");
-  const [text, setText] = useState("");
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [options, setOptions] = useState(["", ""]);
-  const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Post | null>(null);
   const [editText, setEditText] = useState("");
+  const [editMedia, setEditMedia] = useState<PickedMedia[]>([]);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const r = await api<{ items: Post[] }>("/posts");
+      const r = await api<{ items: Post[] }>("/feed");
       setItems(r.items);
     } finally {
       setLoading(false);
     }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
   const refresh = async () => { setRefreshing(true); await load().finally(() => setRefreshing(false)); };
-
-  const addPhotos = async () => {
-    const picked = await pickImages(true);
-    if (picked.length) setPhotos((p) => [...p, ...picked.map((x) => x.uri)].slice(0, 10));
-  };
-  const replacePhoto = async (index: number) => {
-    const picked = await pickImages(false);
-    if (picked[0]) setPhotos((p) => p.map((u, i) => (i === index ? picked[0].uri : u)));
-  };
-
-  const publish = async () => {
-    if (!text.trim() && photos.length === 0 && kind !== "poll") return;
-    const pollOptions = kind === "poll" ? options.map((o) => o.trim()).filter(Boolean) : [];
-    if (kind === "poll" && pollOptions.length < 2) return;
-    setBusy(true);
-    try {
-      const media: string[] = [];
-      for (const uri of photos) media.push(await uploadImage({ uri }));
-      const body = { kind, text: text.trim(), media, person_ids: [], poll_options: pollOptions };
-      const r = await send<Post>("/posts", { method: "POST", body, label: "Publication sur le fil" });
-      if (isQueued(r)) {
-        const opId = `local-${Date.now()}`;
-        const local: Post = {
-          ...EMPTY,
-          id: opId,
-          kind: kind as Post["kind"],
-          text: body.text,
-          media,
-          poll: pollOptions.length ? pollOptions.map((label, i) => ({ id: `${opId}-${i}`, label, votes: 0 })) : null,
-          created_at: new Date().toISOString(),
-          pending: true,
-        };
-        setItems((prev) => [local, ...prev]);
-      } else {
-        setItems((prev) => [r, ...prev]);
-      }
-      setText(""); setPhotos([]); setOptions(["", ""]); setKind("post");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const editPost = (post: Post) => {
     setEditing(post);
     setEditText(post.text);
-  };
-  const saveEdit = async () => {
-    if (!editing) return;
-    const next = editText.trim();
-    if (!next) return;
-    const r = await send<Post>(`/posts/${editing.id}`, { method: "PATCH", body: { text: next }, label: "Modification d'une publication" });
-    if (!isQueued(r)) setItems((prev) => prev.map((p) => (p.id === editing.id ? r : p)));
-    else setItems((prev) => prev.map((p) => (p.id === editing.id ? { ...p, text: next, pending: true } : p)));
-    setEditing(null);
+    setEditMedia(post.media.map((uri) => ({ uri, existing: true })));
   };
 
-  const removePost = (post: Post) => {
-    Alert.alert("Supprimer la publication", "Cette publication sera retirée du fil.", [
-      { text: "Annuler", style: "cancel" },
-      { text: "Supprimer", style: "destructive", onPress: async () => {
-        const r = await send(`/posts/${post.id}`, { method: "DELETE", label: "Suppression d'une publication" });
-        if (!isQueued(r)) setItems((prev) => prev.filter((p) => p.id !== post.id));
-      } },
-    ]);
+  const addEditMedia = async () => {
+    const picked = await pickMedia(true, 10 - editMedia.length);
+    if (picked.length) setEditMedia((prev) => [...prev, ...picked].slice(0, 10));
+  };
+
+  const saveEdit = async () => {
+    if (!editing || saving) return;
+    setSaving(true);
+    try {
+      const media: string[] = [];
+      for (const asset of editMedia) {
+        media.push(asset.existing ? asset.uri : isVideoAsset(asset) ? (await uploadMedia(asset)).url : await uploadImage(asset));
+      }
+      const body = { text: plain(editText), media };
+      const r = await send<Post>(`/posts/${editing.id}`, {
+        method: "PATCH",
+        body,
+        label: "Modification d'une publication",
+      });
+      setItems((prev) =>
+        prev.map((p) => (p.id === editing.id ? (isQueued(r) ? { ...p, ...body, pending: true } : r) : p)),
+      );
+      setEditing(null);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removePost = async (post: Post) => {
+    const r = await send(`/posts/${post.id}`, { method: "DELETE", label: "Suppression d'une publication" });
+    if (!isQueued(r)) setItems((prev) => prev.filter((p) => p.id !== post.id));
+  };
+
+  const moderate = async (post: Post, field: "pinned" | "hidden", value: boolean) => {
+    const r = await send<Post>(`/posts/${post.id}`, {
+      method: "PATCH",
+      body: { [field]: value },
+      label: "Modération d'une publication",
+    });
+    if (!isQueued(r)) setItems((prev) => prev.map((p) => (p.id === post.id ? r : p)));
   };
 
   const header = (
-    <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8, gap: 10 }}>
-      <Text style={s.eyebrow}>Nouvelle publication</Text>
-      <Segmented value={kind} onChange={setKind} options={KINDS.map((k) => [k.value, k.label] as [string, string])} />
-      <TextInput placeholder="Écrivez quelque chose à la famille…" placeholderTextColor={colors.muted} value={text} onChangeText={setText} multiline style={[s.field, { minHeight: 72, textAlignVertical: "top" }]} />
-      {photos.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {photos.map((uri, i) => (
-            <View key={`${uri}-${i}`} style={{ width: 110 }}>
-              <Image source={{ uri }} style={{ width: 110, height: 110, borderRadius: 6, backgroundColor: colors.indigo50 }} />
-              <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 4 }}>
-                <Pressable onPress={() => replacePhoto(i)}><Text style={{ fontFamily: fonts.uiSemi, fontSize: 12, color: colors.indigo700 }}>Remplacer</Text></Pressable>
-                <Pressable onPress={() => setPhotos((p) => p.filter((_, j) => j !== i))}><Text style={{ fontFamily: fonts.uiSemi, fontSize: 12, color: colors.danger }}>Retirer</Text></Pressable>
-              </View>
-            </View>
-          ))}
-        </ScrollView>
-      )}
-      {kind === "poll" && (
-        <View style={{ gap: 6 }}>
-          {options.map((o, i) => (
-            <TextInput key={i} placeholder={`Choix ${i + 1}`} placeholderTextColor={colors.muted} value={o} onChangeText={(v) => setOptions((prev) => prev.map((x, j) => (j === i ? v : x)))} style={s.field} />
-          ))}
-          {options.length < 6 && <Pressable onPress={() => setOptions((p) => [...p, ""])}><Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo700 }}>+ Ajouter un choix</Text></Pressable>}
-        </View>
-      )}
-      <View style={{ flexDirection: "row", gap: 10, alignItems: "center", marginTop: 4 }}>
-        <Pressable onPress={addPhotos} style={s.secondaryBtn}><Text style={s.secondaryBtnText}>{photos.length ? "Ajouter des photos" : "Photo"}</Text></Pressable>
-        <View style={{ flex: 1 }} />
-        <Pressable onPress={publish} disabled={busy} style={[s.primaryBtn, { paddingHorizontal: 18, paddingVertical: 10 }, busy && { opacity: 0.6 }]}>
-          <Text style={[s.primaryBtnText, { fontSize: 15 }]}>{busy ? "…" : "Publier"}</Text>
+    <View>
+      <StoriesBar />
+      <View style={{ backgroundColor: colors.white, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 8, borderBottomColor: colors.cotton }}>
+        <Pressable onPress={() => onCompose("post")} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.indigo100, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo700 }}>+</Text>
+          </View>
+          <View style={{ flex: 1, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.cotton }}>
+            <Text style={{ fontFamily: fonts.ui, color: colors.muted, fontSize: 15 }}>Quoi de neuf dans la famille ?</Text>
+          </View>
         </Pressable>
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
+          <Pressable onPress={() => onCompose("post")} style={{ flex: 1, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingVertical: 8 }}>
+            <Text>🖼️</Text><Text style={{ fontFamily: fonts.uiMedium, color: colors.muted }}>Photo / Vidéo</Text>
+          </Pressable>
+          <Pressable onPress={() => onCompose("poll")} style={{ flex: 1, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingVertical: 8 }}>
+            <Text>📊</Text><Text style={{ fontFamily: fonts.uiMedium, color: colors.muted }}>Sondage</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -170,25 +135,41 @@ export function FeedScreen({ onOpenPost }: { onOpenPost: (id: string) => void })
               onOpen={() => onOpenPost(item.id)}
               onEdit={() => editPost(item)}
               onDelete={() => removePost(item)}
+              onPin={(value) => moderate(item, "pinned", value)}
+              onHide={(value) => moderate(item, "hidden", value)}
             />
           )}
         />
       )}
       <Modal visible={!!editing} transparent animationType="fade" onRequestClose={() => setEditing(null)}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "center", padding: 20 }}>
-          <View style={{ backgroundColor: colors.white, borderRadius: 10, padding: 16, gap: 12 }}>
+          <View style={{ backgroundColor: colors.white, borderRadius: 10, padding: 16, gap: 12, maxHeight: "85%" }}>
             <Text style={{ fontFamily: fonts.name, fontSize: 20, color: colors.indigo700 }}>Modifier la publication</Text>
-            <TextInput
-              value={editText}
-              onChangeText={setEditText}
-              multiline
-              style={[s.field, { minHeight: 100, textAlignVertical: "top" }]}
-              placeholder="Texte de la publication"
-              placeholderTextColor={colors.muted}
-            />
+            <RichTextEditor value={editText} onChange={setEditText} placeholder="Texte de la publication" minHeight={90} />
+            {editMedia.length > 0 && (
+              <View style={{ gap: 8 }}>
+                {editMedia.map((asset, i) => (
+                  <View key={`${asset.uri}-${i}`} style={{ borderRadius: 8, overflow: "hidden", borderWidth: 1, borderColor: colors.line }}>
+                    {isVideoAsset(asset) || /\.(mp4|mov|m4v|webm|3gp)(\?|$)/i.test(asset.uri) ? (
+                      <VideoPlayer uri={asset.uri} height={150} />
+                    ) : (
+                      <Image source={{ uri: asset.uri }} style={{ width: "100%", height: 150 }} />
+                    )}
+                    <Pressable onPress={() => setEditMedia((prev) => prev.filter((_, j) => j !== i))} style={{ padding: 8, backgroundColor: colors.white }}>
+                      <Text style={{ fontFamily: fonts.uiSemi, color: colors.danger }}>Retirer</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            )}
+            <Pressable onPress={addEditMedia} disabled={editMedia.length >= 10} style={{ opacity: editMedia.length >= 10 ? 0.4 : 1 }}>
+              <Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo700 }}>+ Ajouter / remplacer des médias</Text>
+            </Pressable>
             <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 14 }}>
               <Pressable onPress={() => setEditing(null)}><Text style={{ fontFamily: fonts.uiSemi, color: colors.muted }}>Annuler</Text></Pressable>
-              <Pressable onPress={saveEdit} disabled={!editText.trim()} style={{ opacity: editText.trim() ? 1 : 0.4 }}><Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo700 }}>Enregistrer</Text></Pressable>
+              <Pressable onPress={saveEdit} disabled={saving || (!plain(editText) && editMedia.length === 0)} style={{ opacity: saving || (!plain(editText) && editMedia.length === 0) ? 0.4 : 1 }}>
+                <Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo700 }}>{saving ? "..." : "Enregistrer"}</Text>
+              </Pressable>
             </View>
           </View>
         </View>

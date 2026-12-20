@@ -1,13 +1,13 @@
 // Une collecte : avancement, état de chaque personne (transparent pour tous),
 // paiements, récapitulatif WhatsApp, export pour Excel, clôture.
 
-import { App, Button, Input, Popconfirm, Segmented, Spin, Table, Tag } from "antd";
+import { App, Button, Input, InputNumber, Popconfirm, Segmented, Spin, Table, Tag } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { PageHead } from "../../components/AppShell";
 import { PersonLine } from "../../components/Person";
 import { api } from "../../lib/api";
-import type { ContributionEvent, DueRow, DueStatus, Payment } from "../../types";
+import type { ContributionEvent, DueRow, DueStatus, FundExpense, HonorRow, Payment } from "../../types";
 import { download } from "../tree/exporter";
 import { DueEditModal } from "./components/DueEditModal";
 import { PaymentModal } from "./components/PaymentModal";
@@ -16,7 +16,7 @@ import { Progress } from "./components/Progress";
 import { PayOnlineModal } from "./components/PayOnlineModal";
 import { RecapModal } from "./components/RecapModal";
 import { RemindersModal } from "./components/RemindersModal";
-import { KIND_LABELS, STATUS_COLORS, STATUS_LABELS, money } from "./format";
+import { KIND_LABELS, STATUS_COLORS, STATUS_LABELS, TRANSFER_LABELS, money } from "./format";
 
 type Filter = DueStatus | "any";
 
@@ -26,6 +26,8 @@ export function EventPage() {
   const [event, setEvent] = useState<ContributionEvent | null>(null);
   const [rows, setRows] = useState<DueRow[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [expenses, setExpenses] = useState<FundExpense[]>([]);
+  const [honor, setHonor] = useState<HonorRow[]>([]);
   const [tab, setTab] = useState<"dues" | "payments">("dues");
   const [filter, setFilter] = useState<Filter>("any");
   const [q, setQ] = useState("");
@@ -36,11 +38,19 @@ export function EventPage() {
   useEffect(() => void api<{ enabled: boolean }>("/contributions/online").then((o) => setOnline(o.enabled)), []);
   const [recap, setRecap] = useState(false);
   const [editing, setEditing] = useState<DueRow | null>(null);
+  const [expenseAmount, setExpenseAmount] = useState<number | null>(null);
+  const [expenseReason, setExpenseReason] = useState("");
+  const [transferAmount, setTransferAmount] = useState<number | null>(null);
+  const [transferNote, setTransferNote] = useState("");
 
   const load = useCallback(() => {
-    void api<ContributionEvent>(`/contributions/events/${id}`).then(setEvent);
+    void api<ContributionEvent>(`/contributions/events/${id}`).then((e) => {
+      setEvent(e);
+      void api<FundExpense[]>(`/contributions/events/${id}/expenses`).then(setExpenses).catch(() => setExpenses([]));
+    });
     void api<DueRow[]>(`/contributions/events/${id}/dues`).then(setRows);
     void api<Payment[]>(`/contributions/events/${id}/payments`).then(setPayments);
+    void api<HonorRow[]>(`/contributions/events/${id}/honor`).then(setHonor).catch(() => setHonor([]));
   }, [id]);
   useEffect(load, [load]);
 
@@ -105,6 +115,57 @@ export function EventPage() {
       />
       {event.description && <p className="bio" style={{ marginTop: -12, marginBottom: 24 }}>{event.description}</p>}
       <Progress event={event} />
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 10, color: "var(--muted)" }}>
+        {event.kind === "fund" && <span>Solde caisse: <b>{money(event.totals.balance, event.currency)}</b> · Dépenses: {money(event.totals.spent, event.currency)}</span>}
+        {event.kind === "regular" && event.period_start && event.period_end && <span>Période: {new Date(event.period_start).toLocaleDateString("fr-FR")} → {new Date(event.period_end).toLocaleDateString("fr-FR")} ({event.period_kind})</span>}
+        {event.min_amount ? <span>Minimum suggéré: {money(event.min_amount, event.currency)} (surplus accepté)</span> : null}
+        {event.transfer_status !== "none" && <span>Transfert: {TRANSFER_LABELS[event.transfer_status]}</span>}
+      </div>
+
+      {honor.length > 0 && (
+        <section className="kin-group" style={{ marginTop: 24 }}>
+          <h2>{event.honor_icon ? `${event.honor_icon} ` : ""}{event.honor_title || "Tableau d'honneur"}</h2>
+          <ul className="kin-list">{honor.map(h => <li key={h.person.id}><div className="kin-item"><PersonLine person={h.person} size={32} /><b>{money(h.amount, event.currency)}</b></div></li>)}</ul>
+        </section>
+      )}
+
+      {event.kind === "fund" && (
+        <section className="kin-group" style={{ marginTop: 24 }}>
+          <h2>Sorties du fonds</h2>
+          {expenses.length === 0 ? <p className="empty-note">Aucune sortie enregistrée.</p> : (
+            <ul className="kin-list">{expenses.map(ex => <li key={ex.id}><div className="kin-item"><span>{new Date(ex.spent_at).toLocaleDateString("fr-FR")} — {ex.reason}</span><b>{money(ex.amount, event.currency)}</b></div></li>)}</ul>
+          )}
+          {event.can_manage && open && (
+            <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+              <InputNumber min={0} step={500} placeholder="Montant" value={expenseAmount ?? undefined} onChange={(v)=>setExpenseAmount(typeof v==='number'?v:null)} />
+              <Input placeholder="Motif (maladie, urgence...)" value={expenseReason} onChange={(e)=>setExpenseReason(e.target.value)} style={{ maxWidth: 360 }} />
+              <Button onClick={async ()=>{ if(!expenseAmount || !expenseReason.trim()) return; await api(`/contributions/events/${event.id}/expenses`, { method:'POST', body:{ amount: expenseAmount, reason: expenseReason.trim() } }); setExpenseAmount(null); setExpenseReason(''); load(); }}>Enregistrer la sortie</Button>
+            </div>
+          )}
+          <p className="empty-note" style={{ marginTop: 8 }}>Chaque sortie augmente automatiquement le montant restant à recouvrer.</p>
+        </section>
+      )}
+
+      {event.kind !== "fund" && event.kind !== "regular" && (
+        <section className="kin-group" style={{ marginTop: 24 }}>
+          <h2>Transfert au bénéficiaire</h2>
+          <p>Statut: <Tag color={event.transfer_status==='transferred'?'green':event.transfer_status==='pending'?'gold':'default'}>{TRANSFER_LABELS[event.transfer_status]}</Tag>{event.transferred_at ? ` le ${new Date(event.transferred_at).toLocaleDateString('fr-FR')}` : ''}</p>
+          {event.transfer_amount != null && <p>Montant transféré: <b>{money(event.transfer_amount, event.currency)}</b></p>}
+          {event.transfer_note && <p className="empty-note">{event.transfer_note}</p>}
+          {event.transfer_proof_url && <p><a href={event.transfer_proof_url} target="_blank" rel="noreferrer">Voir la preuve</a></p>}
+          {event.can_manage && (
+            <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <InputNumber min={0} step={500} placeholder="Montant transféré" value={transferAmount ?? undefined} onChange={(v)=>setTransferAmount(typeof v==='number'?v:null)} />
+              <Input placeholder="Note / référence" value={transferNote} onChange={(e)=>setTransferNote(e.target.value)} style={{ maxWidth: 320 }} />
+              <Button onClick={async ()=>{ await api(`/contributions/events/${event.id}/transfer`, { method:'POST', body:{ transfer_status:'transferred', transfer_amount: transferAmount ?? undefined, transfer_note: transferNote || undefined, transferred_at: new Date().toISOString() } }); setTransferAmount(null); setTransferNote(''); load(); }}>Marquer transféré</Button>
+              <label className="ant-btn ant-btn-default" style={{ display:'inline-flex', alignItems:'center', cursor:'pointer' }}>
+                Joindre preuve
+                <input type="file" accept="image/*,application/pdf" style={{ display:'none' }} onChange={async (e)=>{ const f=e.target.files?.[0]; if(!f) return; const fd=new FormData(); fd.append('file', f); await api(`/contributions/events/${event.id}/transfer-proof`, { method:'POST', form: fd }); load(); }} />
+              </label>
+            </div>
+          )}
+        </section>
+      )}
 
       <Segmented
         value={tab}

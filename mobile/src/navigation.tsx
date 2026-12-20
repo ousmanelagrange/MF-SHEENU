@@ -24,6 +24,7 @@ import { AlbumFormScreen } from "./screens/AlbumFormScreen";
 import { AlbumScreen } from "./screens/AlbumScreen";
 import { AuditScreen } from "./screens/AuditScreen";
 import { ContributionsScreen } from "./screens/ContributionsScreen";
+import { DashboardScreen } from "./screens/DashboardScreen";
 import { DataScreen } from "./screens/DataScreen";
 import { EventScreen } from "./screens/EventScreen";
 import { FamiliesScreen } from "./screens/FamiliesScreen";
@@ -40,10 +41,12 @@ import { MoreScreen } from "./screens/MoreScreen";
 import { PendingScreen } from "./screens/PendingScreen";
 import { PersonFormScreen } from "./screens/PersonFormScreen";
 import { prefetch } from "./offline";
+import type { Post } from "./social";
 import { onOutbox, startSync } from "./sync";
 import { PeopleScreen } from "./screens/PeopleScreen";
 import { PersonScreen } from "./screens/PersonScreen";
 import { PostScreen } from "./screens/PostScreen";
+import { ComposePostScreen } from "./screens/ComposePostScreen";
 import { ProposalsScreen } from "./screens/ProposalsScreen";
 import { TitlesScreen } from "./screens/TitlesScreen";
 import { TreeScreen } from "./screens/TreeScreen";
@@ -57,6 +60,8 @@ type RootRoutes = {
   PersonForm: { id?: string; parentId?: string; parent2Id?: string; spouseId?: string; childId?: string };
   Event: { id: string };
   Post: { id: string };
+  ComposePost: { kind?: Post["kind"] } | undefined;
+  Dashboard: undefined;
   Proposals: undefined;
   Memory: undefined;
   Narrative: { id: string };
@@ -165,6 +170,20 @@ export function AppNavigation({ onLogout }: { onLogout: () => void }) {
         </Stack.Screen>
         <Stack.Screen name="Post" options={{ title: "Publication" }}>
           {({ route }) => <PostScreen id={route.params.id} />}
+        </Stack.Screen>
+        <Stack.Screen name="ComposePost" options={{ title: "Créer une publication", presentation: "fullScreenModal", headerShown: false }}>
+          {({ route, navigation }) => (
+            <ComposePostScreen initialKind={route.params?.kind} onDone={() => { navigation.goBack(); }} />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="Dashboard" options={{ title: "Tableau de bord" }}>
+          {({ navigation }) => (
+            <DashboardScreen
+              family={family}
+              onOpenPerson={(id) => navigation.push("Person", { id })}
+              onOpenEvent={(id) => navigation.push("Event", { id })}
+            />
+          )}
         </Stack.Screen>
         <Stack.Screen name="Memory" options={{ title: "Mémoire de la famille" }}>
           {({ navigation }) => (
@@ -316,7 +335,7 @@ function MainTabs({
       })}
     >
       <Tabs.Screen name="Fil" options={{ title: family?.name ?? "Fil", tabBarLabel: "Fil", tabBarIcon: FeedIcon }}>
-        {() => <FeedScreen onOpenPost={(id) => nav.navigate("Post", { id })} />}
+        {() => <FeedScreen onOpenPost={(id) => nav.navigate("Post", { id })} onCompose={(kind) => nav.navigate("ComposePost", kind ? { kind } : undefined)} />}
       </Tabs.Screen>
       <Tabs.Screen name="Personnes" options={{ tabBarIcon: PeopleIcon }}>
         {() => <PeopleScreen onOpen={open} canAdd={!!family} onAdd={() => nav.navigate("PersonForm", {})} />}
@@ -335,7 +354,7 @@ function MainTabs({
           tabBarBadgeStyle: { backgroundColor: colors.brass },
         }}
       >
-        {() => <MoreScreen family={family} unread={unread} waiting={waiting} onOpenPerson={open} nav={nav} onLogout={onLogout} />}
+        {() => <MoreScreen family={family} unread={unread} waiting={waiting} nav={nav} onLogout={onLogout} />}
       </Tabs.Screen>
     </Tabs.Navigator>
   );
