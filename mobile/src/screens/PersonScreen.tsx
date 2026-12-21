@@ -169,7 +169,7 @@ export function PersonScreen({
           <View style={{ flexGrow: 1, flexBasis: 150 }}><Button title="Inviter sur Sheenu" kind="ghost" onPress={invite} /></View>
         )}
         {isAdmin && (
-          <View style={{ flexGrow: 1, flexBasis: 150 }}><Button title="Attribuer un titre" kind="ghost" onPress={() => onTitle(p.id)} /></View>
+          <View style={{ flexGrow: 1, flexBasis: 150 }}><Button title="Gérer les titres" kind="ghost" onPress={() => onTitle(p.id)} /></View>
         )}
         {isAdmin && !isRoot && (
           <View style={{ flexGrow: 1, flexBasis: 150 }}><Button title="Définir comme racine" kind="ghost" onPress={makeRoot} /></View>

@@ -29,15 +29,22 @@ export function RichTextEditor({
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (ref.current && document.activeElement !== ref.current && ref.current.innerHTML !== value) {
-      ref.current.innerHTML = sanitizeRichText(value);
-    }
+    const el = ref.current;
+    if (!el) return;
+    const next = sanitizeRichText(value);
+    if (el.innerHTML === next) return;
+    if (document.activeElement === el && sanitizeRichText(el.innerHTML) === next) return;
+    el.innerHTML = next;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
   }, [value]);
 
   const emit = () => {
-    const html = sanitizeRichText(ref.current?.innerHTML ?? "");
-    onChange(html);
-    if (ref.current) ref.current.innerHTML = html;
+    onChange(sanitizeRichText(ref.current?.innerHTML ?? ""));
   };
 
   const run = (command: string, argument?: string) => {
@@ -76,6 +83,11 @@ export function RichTextEditor({
         data-placeholder={placeholder}
         suppressContentEditableWarning
         style={{ minHeight }}
+        onPaste={(event) => {
+          event.preventDefault();
+          document.execCommand("insertText", false, event.clipboardData.getData("text/plain"));
+          emit();
+        }}
         onInput={emit}
         onBlur={emit}
       />

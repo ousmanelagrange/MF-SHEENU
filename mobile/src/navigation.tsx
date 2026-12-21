@@ -254,8 +254,14 @@ export function AppNavigation({ onLogout }: { onLogout: () => void }) {
             />
           )}
         </Stack.Screen>
-        <Stack.Screen name="GrantTitle" options={{ title: "Attribuer un titre" }}>
-          {({ route, navigation }) => <GrantTitleScreen id={route.params.id} onDone={() => navigation.goBack()} />}
+        <Stack.Screen name="GrantTitle" options={{ title: "Gérer les titres" }}>
+          {({ route, navigation }) => (
+            <GrantTitleScreen
+              id={route.params.id}
+              onDone={() => navigation.goBack()}
+              canManage={family?.role === "admin"}
+            />
+          )}
         </Stack.Screen>
         <Stack.Screen name="Person" options={{ title: "" }}>
           {({ route, navigation }) => (
@@ -335,7 +341,13 @@ function MainTabs({
       })}
     >
       <Tabs.Screen name="Fil" options={{ title: family?.name ?? "Fil", tabBarLabel: "Fil", tabBarIcon: FeedIcon }}>
-        {() => <FeedScreen onOpenPost={(id) => nav.navigate("Post", { id })} onCompose={(kind) => nav.navigate("ComposePost", kind ? { kind } : undefined)} />}
+        {() => (
+          <FeedScreen
+            mePersonId={family?.person_id ?? null}
+            onOpenPost={(id) => nav.navigate("Post", { id })}
+            onCompose={(kind) => nav.navigate("ComposePost", kind ? { kind } : undefined)}
+          />
+        )}
       </Tabs.Screen>
       <Tabs.Screen name="Personnes" options={{ tabBarIcon: PeopleIcon }}>
         {() => <PeopleScreen onOpen={open} canAdd={!!family} onAdd={() => nav.navigate("PersonForm", {})} />}

@@ -72,6 +72,29 @@ def test_only_treasurer_or_admin_manage(client, api):
     assert ali.get(f"/contributions/events/{event['id']}/dues").status_code == 200
 
 
+def test_fund_and_regular_kinds_are_accepted(client, api):
+    ids, treasurer, _, _ = setup(client, api)
+    fund = treasurer.post(
+        "/contributions/events",
+        {"title": "Caisse famille", "kind": "fund", "amount_per_person": 5000},
+    )
+    assert fund.status_code == 201
+    assert fund.json()["kind"] == "fund"
+    regular = treasurer.post(
+        "/contributions/events",
+        {
+            "title": "Cotisation mensuelle",
+            "kind": "regular",
+            "amount_per_person": 2000,
+            "period_kind": "monthly",
+            "period_start": "2026-01-01",
+            "period_end": "2026-12-31",
+        },
+    )
+    assert regular.status_code == 201
+    assert regular.json()["kind"] == "regular"
+
+
 def test_declare_validate_and_statuses(client, api):
     ids, treasurer, ali, event = setup(client, api)
     eid = event["id"]

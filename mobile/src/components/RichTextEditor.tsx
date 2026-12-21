@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { Pressable, ScrollView, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { colors, fonts } from "../theme";
 
@@ -20,27 +20,28 @@ export function RichTextEditor({
   inputRef?: RefObject<TextInputInstance | null>;
 }) {
   const ref = useRef<TextInputInstance | null>(null);
-  const [selection, setSelection] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
+  const selection = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
   const attach = (instance: TextInputInstance | null) => {
     ref.current = instance;
     if (inputRef) inputRef.current = instance;
   };
 
   const replaceRange = (text: string, cursorStart: number, cursorEnd: number) => {
-    const { start, end } = selection;
+    const { start, end } = selection.current;
     const next = `${value.slice(0, start)}${text}${value.slice(end)}`;
+    selection.current = { start: cursorStart, end: cursorEnd };
     onChange(next);
     requestAnimationFrame(() => ref.current?.setSelection(cursorStart, cursorEnd));
   };
 
   const wrap = (before: string, after: string) => {
-    const { start, end } = selection;
+    const { start, end } = selection.current;
     const selected = value.slice(start, end) || "texte";
     replaceRange(`${before}${selected}${after}`, start + before.length, start + before.length + selected.length);
   };
 
   const insert = (emoji: string) => {
-    const start = selection.start;
+    const start = selection.current.start;
     replaceRange(emoji, start + emoji.length, start + emoji.length);
   };
 
@@ -64,7 +65,7 @@ export function RichTextEditor({
         ref={attach}
         value={value}
         onChangeText={onChange}
-        onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
+        onSelectionChange={(e) => { selection.current = e.nativeEvent.selection; }}
         placeholder={placeholder}
         placeholderTextColor={colors.muted}
         multiline

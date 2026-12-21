@@ -146,6 +146,28 @@ def test_titles_and_precedence(api):
     assert items[0]["titles"][0]["name"] == "Mfon"
 
 
+def test_admin_can_change_and_revoke_title_holding(api):
+    ids = build_family(api)
+    mfon = api.post("/titles", {"name": "Mfon", "precedence": 1}).json()
+    nji = api.post("/titles", {"name": "Nji", "precedence": 10}).json()
+    holding = api.post(f"/persons/{ids['b1']}/titles", {"title_id": mfon["id"]}).json()
+
+    updated = api.patch(
+        f"/title-holdings/{holding['id']}",
+        {"title_id": nji["id"], "conferred_by": "Palais royal de Foumban"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["title_id"] == nji["id"]
+    assert updated.json()["conferred_by"] == "Palais royal de Foumban"
+
+    revoked = api.patch(f"/title-holdings/{holding['id']}", {"ended_on": "2026-12-20"})
+    assert revoked.status_code == 200
+    assert revoked.json()["ended_on"] == "2026-12-20"
+
+    assert api.delete(f"/title-holdings/{holding['id']}").status_code == 204
+    assert api.get(f"/persons/{ids['b1']}/titles").json() == []
+
+
 def test_search_and_pagination(api):
     build_family(api)
     r = api.get("/persons", params={"q": "am", "sort": "name"}).json()

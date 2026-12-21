@@ -5,6 +5,8 @@ import { api, uploadImage, uploadMedia } from "../api";
 import { isVideoAsset, pickMedia, type PickedMedia } from "../pickMedia";
 import { ago, type StoryGroup } from "../social";
 import { colors, fonts } from "../theme";
+import type { PersonSummary } from "../types";
+import { MeAvatar } from "./ui";
 import { AuthorAvatar } from "./PostCard";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
@@ -14,7 +16,7 @@ function isVideoUrl(url: string) {
   return /\.(mp4|mov|m4v|webm|3gp)(\?|$)/i.test(url);
 }
 
-export function StoriesBar() {
+export function StoriesBar({ mePerson }: { mePerson: PersonSummary | null }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [groups, setGroups] = useState<StoryGroup[]>([]);
@@ -88,11 +90,7 @@ export function StoriesBar() {
           contentContainerStyle={{ paddingHorizontal: 16, gap: 14, alignItems: "center" }}
           ListHeaderComponent={
             <Pressable onPress={() => setCreating(true)} style={{ width: 66, alignItems: "center", gap: 5 }}>
-              <View style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 2, borderColor: colors.indigo700, padding: 3 }}>
-                <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: colors.indigo100, alignItems: "center", justifyContent: "center" }}>
-                  <Text style={{ fontSize: 24, color: colors.indigo700 }}>+</Text>
-                </View>
-              </View>
+              <MeAvatar person={mePerson} size={58} showPlus />
               <Text style={{ fontFamily: fonts.uiMedium, fontSize: 12, color: colors.muted }}>Ma story</Text>
             </Pressable>
           }

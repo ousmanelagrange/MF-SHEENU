@@ -6,24 +6,28 @@ import { api, uploadImage, uploadMedia } from "../api";
 import { PostCard } from "../components/PostCard";
 import { RichTextEditor } from "../components/RichTextEditor";
 import { StoriesBar } from "../components/StoriesBar";
-import { Empty, Loader, s } from "../components/ui";
+import { Empty, Loader, MeAvatar, s } from "../components/ui";
 import { VideoPlayer } from "../components/VideoPlayer";
 import { isVideoAsset, pickMedia, type PickedMedia } from "../pickMedia";
 import type { Post } from "../social";
+import type { PersonDetail } from "../types";
 import { isQueued, send } from "../sync";
 import { colors, fonts } from "../theme";
 
 const plain = (value: string) => value.replace(/[*_\n]/g, " ").trim();
 
 export function FeedScreen({
+  mePersonId,
   onOpenPost,
   onCompose,
 }: {
+  mePersonId: string | null;
   onOpenPost: (id: string) => void;
   onCompose: (kind?: Post["kind"]) => void;
 }) {
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<Post[]>([]);
+  const [me, setMe] = useState<PersonDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [editing, setEditing] = useState<Post | null>(null);
@@ -39,7 +43,18 @@ export function FeedScreen({
       setLoading(false);
     }
   }, []);
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const loadMe = useCallback(async () => {
+    if (!mePersonId) {
+      setMe(null);
+      return;
+    }
+    try {
+      setMe(await api<PersonDetail>(`/persons/${mePersonId}`));
+    } catch {
+      setMe(null);
+    }
+  }, [mePersonId]);
+  useFocusEffect(useCallback(() => { void load(); void loadMe(); }, [load, loadMe]));
   const refresh = async () => { setRefreshing(true); await load().finally(() => setRefreshing(false)); };
 
   const editPost = (post: Post) => {
@@ -93,9 +108,7 @@ export function FeedScreen({
   const header = (
     <View style={{ backgroundColor: colors.white, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 8, borderBottomColor: colors.cotton }}>
         <Pressable onPress={() => onCompose("post")} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.indigo100, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontFamily: fonts.uiSemi, color: colors.indigo700 }}>+</Text>
-          </View>
+          <MeAvatar person={me} size={40} showPlus />
           <View style={{ flex: 1, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.cotton }}>
             <Text style={{ fontFamily: fonts.ui, color: colors.muted, fontSize: 15 }}>Quoi de neuf dans la famille ?</Text>
           </View>
@@ -113,7 +126,7 @@ export function FeedScreen({
 
   return (
     <View style={s.screen}>
-      <StoriesBar />
+      <StoriesBar mePerson={me} />
       {loading ? (
         <Loader />
       ) : (

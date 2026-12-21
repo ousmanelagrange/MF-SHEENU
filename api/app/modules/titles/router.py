@@ -109,8 +109,11 @@ def _get_holding(ctx, holding_id: UUID) -> TitleHolding:  # noqa: ANN001
 @router.patch("/title-holdings/{holding_id}", response_model=TitleHoldingOut)
 def update_holding(holding_id: UUID, body: TitleHoldingUpdate, ctx: AdminCtx) -> TitleHolding:
     h = _get_holding(ctx, holding_id)
+    data = body.model_dump(exclude_unset=True)
+    if data.get("title_id") is not None:
+        _get_title(ctx, data["title_id"])
     before = audit.snapshot(h)
-    for key, value in body.model_dump(exclude_unset=True).items():
+    for key, value in data.items():
         setattr(h, key, value)
     audit.record(ctx, "update", "title_holding", h.id, before, audit.snapshot(h))
     ctx.db.commit()

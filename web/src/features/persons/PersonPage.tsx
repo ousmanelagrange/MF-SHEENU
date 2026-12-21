@@ -12,6 +12,7 @@ import { AddRelativeModal, type Relative } from "./components/AddRelativeModal";
 import { DelegatesSection } from "./components/DelegatesSection";
 import { GrantTitleModal } from "./components/GrantTitleModal";
 import { KinGroup, KinItem } from "./components/KinList";
+import { PersonTitles } from "./components/PersonTitles";
 import { ProfileAside } from "./components/ProfileAside";
 import { ContributionHistory } from "../contributions/components/ContributionHistory";
 import { PersonMemory } from "../memory/components/PersonMemory";
@@ -135,6 +136,8 @@ export function PersonPage() {
         </ProfileAside>
 
         <div>
+          {isAdmin && <PersonTitles personId={p.id} onChanged={(next) => setP(next)} />}
+
           {p.biography && (
             <section className="kin-group">
               <h2>Histoire</h2>

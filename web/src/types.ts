@@ -12,6 +12,17 @@ export interface TitleBadge {
   active: boolean;
 }
 
+export interface TitleHolding {
+  id: string;
+  person_id: string;
+  title_id: string;
+  conferred_by: string | null;
+  conferred_on: string | null;
+  ended_on: string | null;
+  predecessor_id: string | null;
+  notes: string | null;
+}
+
 export interface PersonSummary {
   id: string;
   first_name: string;

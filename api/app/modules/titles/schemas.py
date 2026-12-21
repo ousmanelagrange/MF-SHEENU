@@ -46,6 +46,7 @@ class TitleHoldingCreate(BaseModel):
 
 
 class TitleHoldingUpdate(BaseModel):
+    title_id: UUID | None = None
     conferred_by: str | None = None
     conferred_on: date | None = None
     ended_on: date | None = None

@@ -65,6 +65,62 @@ export function Avatar({ person, size = 40 }: { person: PersonSummary; size?: nu
   );
 }
 
+export function MeAvatar({
+  person,
+  size = 40,
+  showPlus = false,
+}: {
+  person: PersonSummary | null;
+  size?: number;
+  showPlus?: boolean;
+}) {
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        borderWidth: 2,
+        borderColor: colors.indigo700,
+        padding: 2,
+      }}
+    >
+      {person ? (
+        <Avatar person={person} size={size - 4} />
+      ) : (
+        <View
+          style={{
+            flex: 1,
+            borderRadius: (size - 4) / 2,
+            backgroundColor: colors.indigo100,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ fontFamily: fonts.ui, fontSize: size * 0.42, color: colors.indigo700 }}>+</Text>
+        </View>
+      )}
+      {showPlus && (
+        <View
+          style={{
+            position: "absolute",
+            right: -2,
+            bottom: -2,
+            width: size * 0.32,
+            height: size * 0.32,
+            borderRadius: size * 0.16,
+            backgroundColor: colors.indigo700,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ fontFamily: fonts.uiSemi, fontSize: size * 0.22, color: colors.white }}>+</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function TitleChip({ person }: { person: PersonSummary }) {
   const t = person.titles.find((x) => x.active);
   if (!t) return null;
